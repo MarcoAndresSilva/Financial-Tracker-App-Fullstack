@@ -284,6 +284,14 @@ mat-card {
 
 .line-name {
   font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line-head > :not(.line-name) {
+  flex-shrink: 0;
 }
 
 .adjust-chip {
