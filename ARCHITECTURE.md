@@ -1130,3 +1130,10 @@ Durante la creación del decorador `@CurrentUser`, nos encontramos con un error 
 - **Causa:** `.transaction-info` crece con `flex-grow: 1`, pero un hijo de un contenedor flex tiene por defecto `min-width: auto`, es decir, **no se achica por debajo del ancho de su contenido**. Con un texto largo, la columna de información reclamaba todo su ancho y el resto se salía de la tarjeta.
 - **Fix (solo CSS, `transaction-list.component.scss`):** `min-width: 0` en `.transaction-info` para que pueda achicarse; la descripción va en una sola línea y se corta con "…" (`text-overflow: ellipsis`); el monto no se parte en dos líneas (`white-space: nowrap`) y el bloque de monto + acciones no se encoge (`flex-shrink: 0`). Es decir, cuando falta espacio, lo que cede es la descripción y nunca la plata. La descripción completa se sigue viendo al abrir la transacción para editarla.
 - **Verificado** a 375 px de ancho con descripciones largas y montos de 7 cifras: el monto y el menú se ven completos.
+
+### Paso 86: El nombre largo de una categoría empujaba el botón en la página Presupuesto
+
+- **Bug:** en la página Presupuesto, en el celular, una categoría con un nombre largo empujaba el chip "solo este mes" y el botón de editar fuera de la tarjeta.
+- **Causa:** la misma del Paso 85. `.line-head` es una fila flex, y `.line-name`, como cualquier hijo flex, tiene `min-width: auto`, así que no se achica por debajo del ancho de su texto.
+- **Fix (solo CSS, `budget.component.scss`):** `.line-name` lleva `min-width: 0`, va en una sola línea y se corta con "…". El resto de los hijos de `.line-head` (chip y botón) no se encogen (`flex-shrink: 0`). Igual que en la lista de transacciones, cuando falta espacio cede el texto y nunca las acciones.
+- **Regla que queda:** todo texto variable (nombres, descripciones) dentro de una fila flex junto a montos o botones lleva `min-width: 0` y su corte con "…". Se revisaron las demás filas flex de la app (Deudas, Metas de ahorro, compromisos del Presupuesto, card del Home) y ya cumplían la regla.
