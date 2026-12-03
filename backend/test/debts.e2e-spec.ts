@@ -304,6 +304,165 @@ describe('Deudas (e2e)', () => {
   });
 
   // ---------------------------------------------------------------------
+  // Paso 90: "ya pagué la cuota de este mes" al crear la deuda. El pago ya
+  // está dentro de lo pagado antes; se anota como gasto para que aparezca en
+  // Transacciones, pero NO se vuelve a contar como pago de la deuda.
+  describe('al crear: anotar como gasto el último pago (ya incluido en lo pagado)', () => {
+    const subcategoryTransactions = async (subcategoryId: string) => {
+      const body = (
+        await api()
+          .get('/transactions')
+          .query({ walletId, subcategoryId })
+          .set(auth())
+          .expect(200)
+      ).body;
+      return (Array.isArray(body) ? body : body.data) as Array<{
+        amount: number;
+        type: string;
+        date: string;
+        description: string;
+      }>;
+    };
+
+    const cae = () => ({
+      name: 'CAE',
+      kind: 'INSTALLMENTS',
+      totalInstallments: 48,
+      installmentValue: 72_800,
+      unit: 'CLP',
+      initialPaidInstallments: 1,
+      nextDueDate: '2027-01-05',
+      walletId,
+    });
+
+    it('en cuotas: crea el gasto y la deuda sigue en 1 de 48 (no lo cuenta dos veces)', async () => {
+      const debt = (
+        await api()
+          .post('/debts')
+          .set(auth())
+          .send({
+            ...cae(),
+            initialPaymentAmount: 72_800,
+            initialPaymentDate: '2026-12-03',
+          })
+          .expect(201)
+      ).body;
+
+      expect(debt.progress.paidInstallments).toBe(1);
+      expect(debt.progress.nextInstallmentNumber).toBe(2);
+      expect(debt.progress.nextDueDate.slice(0, 10)).toBe('2027-01-05');
+
+      const txs = await subcategoryTransactions(debt.subcategoryId);
+      expect(txs).toHaveLength(1);
+      expect(txs[0]).toMatchObject({ amount: 72_800, type: 'EXPENSE' });
+      expect(txs[0].date.slice(0, 10)).toBe('2026-12-03');
+      expect(txs[0].description).toBe('Cuota 1 de 48 · CAE');
+
+      // Al leerla de nuevo (no solo en la respuesta del POST) sigue igual.
+      expect((await getDebt(debt.id)).progress.paidInstallments).toBe(1);
+    });
+
+    it('el pago siguiente, registrado después, sí suma la cuota 2', async () => {
+      const debt = (
+        await api().get('/debts').query({ walletId }).set(auth())
+      ).body.find((d: { name: string }) => d.name === 'CAE');
+      await registerMovement(debt.subcategoryId, 72_800);
+      expect((await getDebt(debt.id)).progress.paidInstallments).toBe(2);
+    });
+
+    it('monto libre: el gasto se crea y lo pagado sigue siendo lo informado', async () => {
+      const debt = (
+        await api()
+          .post('/debts')
+          .set(auth())
+          .send({
+            name: 'Préstamo tío',
+            kind: 'FREE_AMOUNT',
+            totalAmount: 4_000_000,
+            initialPaidAmount: 2_000_000,
+            initialPaymentAmount: 300_000,
+            initialPaymentDate: '2026-12-03',
+            walletId,
+          })
+          .expect(201)
+      ).body;
+
+      expect(debt.progress.paidAmountClp).toBe(2_000_000);
+      expect(debt.progress.remainingAmountClp).toBe(2_000_000);
+      const txs = await subcategoryTransactions(debt.subcategoryId);
+      expect(txs).toHaveLength(1);
+      expect(txs[0]).toMatchObject({ amount: 300_000, type: 'EXPENSE' });
+      expect(txs[0].description).toBe('Pago · Préstamo tío');
+    });
+
+    it('sin initialPaymentAmount no se crea ningún gasto (como hasta ahora)', async () => {
+      const debt = (
+        await api()
+          .post('/debts')
+          .set(auth())
+          .send({ ...cae(), name: 'CAE sin gasto' })
+          .expect(201)
+      ).body;
+      expect(await subcategoryTransactions(debt.subcategoryId)).toHaveLength(0);
+    });
+
+    it.each([
+      [
+        'sin fecha del pago',
+        { initialPaymentAmount: 72_800 },
+        'initialPaymentDate',
+      ],
+      [
+        'con un monto cero',
+        { initialPaymentAmount: 0, initialPaymentDate: '2026-12-03' },
+        'initialPaymentAmount',
+      ],
+      [
+        'en cuotas sin ninguna cuota pagada',
+        {
+          initialPaidInstallments: 0,
+          initialPaymentAmount: 72_800,
+          initialPaymentDate: '2026-12-03',
+        },
+        'cuota',
+      ],
+    ])(
+      'rechaza el pago inicial %s → 400 y no crea nada',
+      async (_, override, field) => {
+        const name = `CAE inválido ${field}`;
+        const res = await api()
+          .post('/debts')
+          .set(auth())
+          .send({ ...cae(), name, ...override })
+          .expect(400);
+        expect(JSON.stringify(res.body.message)).toContain(field);
+
+        const debts = (
+          await api().get('/debts').query({ walletId }).set(auth())
+        ).body as Array<{ name: string }>;
+        expect(debts.some((d) => d.name === name)).toBe(false);
+      },
+    );
+
+    it('monto libre: el pago inicial no puede ser mayor que lo ya pagado → 400', async () => {
+      const res = await api()
+        .post('/debts')
+        .set(auth())
+        .send({
+          name: 'Préstamo inválido',
+          kind: 'FREE_AMOUNT',
+          totalAmount: 4_000_000,
+          initialPaidAmount: 100_000,
+          initialPaymentAmount: 300_000,
+          initialPaymentDate: '2026-12-03',
+          walletId,
+        })
+        .expect(400);
+      expect(JSON.stringify(res.body.message)).toContain('ya pagado');
+    });
+  });
+
+  // ---------------------------------------------------------------------
   describe('validaciones', () => {
     const base = () => hipotecario();
 

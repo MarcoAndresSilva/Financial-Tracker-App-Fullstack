@@ -130,6 +130,24 @@
         </div>
       }
     }
+
+    @if (canRegisterLastPayment) {
+      <div class="last-payment">
+        <mat-checkbox formControlName="registerLastPayment">
+          {{ kind === "INSTALLMENTS" ? "Ya pagué la última cuota: anotarla como gasto de hoy" : "Anotar mi último pago como gasto de hoy" }}
+        </mat-checkbox>
+        @if (registerLastPayment) {
+          <mat-form-field appearance="outline">
+            <mat-label>Monto pagado</mat-label>
+            <span matTextPrefix>$&nbsp;</span>
+            <input matInput formControlName="lastPaymentAmount" type="number" min="1" />
+            <mat-hint>
+              Aparece en Transacciones y ya va dentro de lo pagado: no se cuenta dos veces.
+            </mat-hint>
+          </mat-form-field>
+        }
+      </div>
+    }
   </div>
 
   <div mat-dialog-actions align="end">

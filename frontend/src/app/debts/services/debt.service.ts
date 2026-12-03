@@ -85,6 +85,10 @@ export interface DebtFormPayload {
   // Monto libre
   totalAmount?: number;
   initialPaidAmount?: number;
+  // Solo al crear (Paso 90): el último pago, ya incluido en lo pagado antes,
+  // se anota como gasto sin contarse dos veces.
+  initialPaymentAmount?: number;
+  initialPaymentDate?: string; // 'YYYY-MM-DD'
 }
 
 export type CreateDebtDto = DebtFormPayload & { kind: DebtKind; walletId: string };

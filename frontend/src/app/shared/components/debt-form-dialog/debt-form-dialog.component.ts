@@ -23,6 +23,7 @@ import {
   addMonthsToIsoDay,
   formatMonthYear,
   formatShortDay,
+  dateToApiString,
   isoDay,
 } from '../../utils/date.util';
 
@@ -120,8 +121,22 @@ export class DebtFormDialogComponent {
         // Monto libre
         totalAmount: [free?.totalAmount ?? null, [Validators.required, Validators.min(1)]],
         initialPaidAmount: [free?.initialPaidAmount ?? 0, [Validators.min(0)]],
+        // Solo al crear (Paso 90): "ya pagué la última, anótala como gasto".
+        registerLastPayment: [false],
+        lastPaymentAmount: [null],
       },
-      { validators: paidWithinTotal },
+      {
+        // El monto solo se exige si la casilla está visible y marcada.
+        validators: [
+          paidWithinTotal,
+          (group: AbstractControl) =>
+            this.lastPaymentVisible(group) &&
+            group.get('registerLastPayment')!.value === true &&
+            !(Number(group.get('lastPaymentAmount')!.value) >= 1)
+              ? { lastPaymentAmount: true }
+              : null,
+        ],
+      },
     );
 
     this.applyKind(this.form.get('kind')!.value);
@@ -129,6 +144,39 @@ export class DebtFormDialogComponent {
       this.applyKind(kind),
     );
     this.form.get('dueDay')!.valueChanges.subscribe(() => this.onDueDayChange());
+    this.form
+      .get('registerLastPayment')!
+      .valueChanges.subscribe((on: boolean) => this.onRegisterLastPaymentChange(on));
+  }
+
+  /**
+   * Se ofrece anotar el último pago solo al crear y si ya hay algo pagado: ese
+   * pago está DENTRO de lo pagado antes (cuotas o monto), no se suma aparte.
+   */
+  get canRegisterLastPayment(): boolean {
+    return this.lastPaymentVisible(this.form);
+  }
+
+  private lastPaymentVisible(group: AbstractControl): boolean {
+    if (this.isEditMode) return false;
+    const v = group.getRawValue();
+    return v.kind === 'INSTALLMENTS'
+      ? (v.initialPaidInstallments ?? 0) >= 1
+      : (v.initialPaidAmount ?? 0) > 0;
+  }
+
+  get registerLastPayment(): boolean {
+    return this.form.get('registerLastPayment')!.value === true;
+  }
+
+  /** Al marcarlo, propone el valor de la cuota si es en pesos (en UF no se sabe). */
+  private onRegisterLastPaymentChange(on: boolean): void {
+    const amount = this.form.get('lastPaymentAmount')!;
+    if (!on) return;
+    const { kind, unit, installmentValue } = this.form.getRawValue();
+    if (!amount.value && kind === 'INSTALLMENTS' && unit === 'CLP' && installmentValue) {
+      amount.setValue(installmentValue);
+    }
   }
 
   get kind(): DebtKind {
@@ -188,6 +236,10 @@ export class DebtFormDialogComponent {
             initialPaidAmount: raw.initialPaidAmount ?? 0,
           };
     if (!this.isEditMode) result.kind = raw.kind;
+    if (this.canRegisterLastPayment && this.registerLastPayment) {
+      result.initialPaymentAmount = raw.lastPaymentAmount;
+      result.initialPaymentDate = dateToApiString(new Date());
+    }
     this.dialogRef.close(result);
   }
 

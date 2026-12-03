@@ -94,6 +94,18 @@
   }
 }
 
+// Paso 90: "ya pagué la última", con su monto debajo.
+.last-payment {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
 // En mobile, los pares de campos se apilan.
 @media (max-width: 480px) {
   .form-row,

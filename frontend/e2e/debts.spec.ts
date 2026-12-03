@@ -84,8 +84,43 @@ test.describe('Deudas', () => {
     await expect(card).toContainText('UF 8,44');
     await expect(card).toContainText('≈ $348.778');
     await expect(card).toContainText('Próxima: cuota 42 · vence el 1 dic 2026');
+    // En UF lo pagado no se convierte (se pagó con otras UF): solo lo que falta.
+    await expect(card).toContainText('Quedan ≈ $90.333.502');
+    await expect(card).not.toContainText('Pagado $');
     await expect(card).toContainText('Te quedan 259 cuotas');
     await expect(card).toContainText('Terminas en jun 2048');
+  });
+
+  test('al crear, "ya pagué la última cuota" la anota en Transacciones sin contarla dos veces (Paso 90)', async ({
+    page,
+    request,
+  }) => {
+    const user = await createUser(request, 'Marco');
+    await openDashboardAs(page, user);
+    await page.goto('/dashboard/debts');
+
+    await page.getByRole('button', { name: 'Nueva deuda' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Nombre', { exact: true }).fill('CAE');
+    await dialog.getByLabel('Valor de la cuota', { exact: true }).fill('72800');
+    await dialog.getByLabel('Total de cuotas', { exact: true }).fill('48');
+    await dialog.getByLabel('Cuotas ya pagadas', { exact: true }).fill('1');
+    await pickDueDay(dialog, '5');
+
+    await dialog.getByRole('checkbox', { name: /Ya pagué la última cuota/ }).check();
+    // En pesos propone el valor de la cuota.
+    await expect(dialog.getByLabel('Monto pagado')).toHaveValue('72800');
+
+    await dialog.getByRole('button', { name: 'Guardar' }).click();
+    await expect(dialog).toHaveCount(0);
+
+    // La cuota pagada ya estaba en "Cuotas ya pagadas": sigue siendo 1, no 2.
+    const card = debtCard(page, 'CAE');
+    await expect(card).toContainText('1 de 48 pagadas');
+    await expect(card).toContainText('Próxima: cuota 2');
+
+    await page.goto('/dashboard/transactions');
+    await expect(page.getByText('Cuota 1 de 48 · CAE')).toBeVisible();
   });
 
   test('editar el día de vencimiento de una deuda ya creada (Pasos 87 y 88)', async ({
@@ -168,6 +203,29 @@ test.describe('Deudas', () => {
     );
     // Monto vacío → propone el valor de la cuota.
     await expect(dialog.getByLabel('Monto')).toHaveValue('45000');
+  });
+
+  test('una deuda en cuotas en pesos muestra lo pagado y lo que falta en plata (Paso 89)', async ({
+    page,
+    request,
+  }) => {
+    const user = await createUser(request, 'Marco');
+    await createDebt(request, user, {
+      name: 'Préstamo mamá',
+      kind: 'INSTALLMENTS',
+      totalInstallments: 14,
+      installmentValue: 150000,
+      unit: 'CLP',
+      initialPaidInstallments: 7,
+      nextDueDate: '2026-12-04',
+    });
+    await openDashboardAs(page, user);
+    await page.goto('/dashboard/debts');
+
+    const card = debtCard(page, 'Préstamo mamá');
+    await expect(card).toContainText('7 de 14 pagadas');
+    await expect(card).toContainText('Pagado $1.050.000 de $2.100.000');
+    await expect(card).toContainText('Quedan $1.050.000');
   });
 
   test('una deuda de monto libre muestra lo pagado y una estimación honesta', async ({

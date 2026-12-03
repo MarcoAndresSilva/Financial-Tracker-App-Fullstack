@@ -69,6 +69,22 @@ export class CreateDebtDto {
   @Min(0)
   initialPaidAmount?: number;
 
+  // --- Último pago ya hecho (Paso 90) ---
+  /**
+   * "Ya pagué la cuota de este mes": el pago YA está dentro de lo pagado antes
+   * (cuotas o monto). Se anota como gasto para que aparezca en Transacciones,
+   * pero la deuda no lo vuelve a contar.
+   */
+  @IsOptional()
+  @IsNumber()
+  @IsPositive()
+  initialPaymentAmount?: number;
+
+  /** Día del pago, ej. "2026-12-03". Obligatorio si viene el monto. */
+  @ValidateIf((o: CreateDebtDto) => o.initialPaymentAmount !== undefined)
+  @IsDateString()
+  initialPaymentDate?: string;
+
   /** Monto libre: "pago mensual habitual" (ej. 300000). Lo usa el presupuesto. */
   @IsOptional()
   @IsNumber()

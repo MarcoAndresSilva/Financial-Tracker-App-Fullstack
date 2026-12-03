@@ -60,6 +60,7 @@ export class DebtService {
       dto.totalInstallments,
       dto.initialPaidInstallments ?? 0,
     );
+    assertInitialPaymentIncluded(dto);
 
     try {
       const debt = await this.prisma.$transaction(async (tx) => {
@@ -86,12 +87,33 @@ export class DebtService {
             data: { name: dto.name, categoryId },
           }));
 
+        // Un pago cuenta si se registró desde la creación de la deuda
+        // (paymentsOf). El último pago ya incluido en lo pagado antes se
+        // anota 1 ms ANTES que la deuda: queda en Transacciones sin contarse
+        // dos veces (Paso 90). Las dos horas se fijan acá, no con now().
+        const debtCreatedAt = new Date();
+        if (dto.initialPaymentAmount !== undefined) {
+          await tx.transaction.create({
+            data: {
+              amount: dto.initialPaymentAmount,
+              type: TransactionType.EXPENSE,
+              date: new Date(dto.initialPaymentDate),
+              description: initialPaymentDescription(dto),
+              walletId: dto.walletId,
+              subcategoryId: subcategory.id,
+              authorId: userId,
+              createdAt: new Date(debtCreatedAt.getTime() - 1),
+            },
+          });
+        }
+
         return tx.debt.create({
           data: {
             name: dto.name,
             kind: dto.kind,
             walletId: dto.walletId,
             subcategoryId: subcategory.id,
+            createdAt: debtCreatedAt,
             ...kindSpecificData(dto.kind, dto),
           },
           include: debtInclude,
@@ -358,6 +380,37 @@ function assertPaidWithinTotal(
       'Las cuotas ya pagadas no pueden superar el total de cuotas.',
     );
   }
+}
+
+/**
+ * El último pago que se anota al crear (Paso 90) tiene que estar DENTRO de lo
+ * pagado antes: si no, quedaría un gasto que la deuda no refleja en ningún lado.
+ */
+function assertInitialPaymentIncluded(dto: CreateDebtDto) {
+  if (dto.initialPaymentAmount === undefined) return;
+  if (
+    dto.kind === DebtKind.INSTALLMENTS &&
+    (dto.initialPaidInstallments ?? 0) < 1
+  ) {
+    throw new BadRequestException(
+      'Para anotar el último pago como gasto, marca al menos una cuota ya pagada.',
+    );
+  }
+  if (
+    dto.kind === DebtKind.FREE_AMOUNT &&
+    dto.initialPaymentAmount > (dto.initialPaidAmount ?? 0)
+  ) {
+    throw new BadRequestException(
+      'El último pago no puede ser mayor que lo ya pagado antes.',
+    );
+  }
+}
+
+/** "Cuota 1 de 48 · CAE" o "Pago · Préstamo tío". */
+function initialPaymentDescription(dto: CreateDebtDto): string {
+  return dto.kind === DebtKind.INSTALLMENTS
+    ? `Cuota ${dto.initialPaidInstallments} de ${dto.totalInstallments} · ${dto.name}`
+    : `Pago · ${dto.name}`;
 }
 
 function mapDuplicateNameError(error: unknown) {
