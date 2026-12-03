@@ -208,6 +208,23 @@
   }
 }
 
+// Las cuotas en plata (Paso 89): misma fila que el pie, pero en el color del
+// texto, porque es la línea que responde "¿cuánto me falta?".
+.debt-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+
+  > span {
+    white-space: nowrap;
+  }
+}
+
 .debt-footer {
   display: flex;
   flex-wrap: wrap;

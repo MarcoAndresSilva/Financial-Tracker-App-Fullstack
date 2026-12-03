@@ -95,6 +95,25 @@
                 <div class="debt-bar-fill" [class.complete]="debt.progress.isFinished" [style.width.%]="debt.progress.percentage"></div>
               </div>
 
+              @if (!debt.progress.isFinished) {
+                @if (installmentAmounts(debt); as a) {
+                  <div class="debt-amounts">
+                    <span>
+                      Pagado {{ a.paid | currency: "CLP" : "symbol-narrow" : "1.0-0" }}
+                      de {{ a.total | currency: "CLP" : "symbol-narrow" : "1.0-0" }}
+                    </span>
+                    <span>Quedan {{ a.remaining | currency: "CLP" : "symbol-narrow" : "1.0-0" }}</span>
+                  </div>
+                } @else if (debt.progress.remainingAmountClp !== null) {
+                  <div class="debt-amounts">
+                    <span>
+                      Quedan ≈ {{ debt.progress.remainingAmountClp | currency: "CLP" : "symbol-narrow" : "1.0-0" }}
+                      <span class="muted">(UF de hoy)</span>
+                    </span>
+                  </div>
+                }
+              }
+
               <div class="debt-footer">
                 @if (debt.progress.isFinished) {
                   <span class="finished-label">¡Pagada!</span>

@@ -86,6 +86,23 @@ export class DebtsComponent implements OnInit, OnDestroy {
 
   // --- Textos de la tarjeta ------------------------------------------------
 
+  /**
+   * Las cuotas en plata (Paso 89). En pesos es exacto: cuotas × valor. En UF
+   * lo ya pagado se pagó con UF de otros días, así que solo se estima lo que
+   * falta, a la UF de hoy. null si no hay valor en pesos (UF no disponible).
+   */
+  installmentAmounts(
+    debt: InstallmentDebt,
+  ): { paid: number; total: number; remaining: number } | null {
+    const value = debt.progress.installmentValueClp;
+    if (debt.unit !== 'CLP' || value === null) return null;
+    return {
+      paid: debt.progress.paidInstallments * value,
+      total: debt.totalInstallments * value,
+      remaining: debt.progress.remainingInstallments * value,
+    };
+  }
+
   /** "Al día", "Vence en 3 días", "Atrasada 2 días"… */
   statusLabel(debt: InstallmentDebt): string {
     const { status, daysUntilDue: days } = debt.progress;
