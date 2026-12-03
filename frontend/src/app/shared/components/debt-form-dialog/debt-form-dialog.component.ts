@@ -77,6 +77,8 @@ export class DebtFormDialogComponent {
   readonly isEditMode: boolean;
   readonly form: FormGroup;
   dueOptions: DueOption[] = [];
+  /** Días que se pueden elegir: un select no admite vacío ni "454" (Paso 88). */
+  readonly monthDays = Array.from({ length: 31 }, (_, i) => i + 1);
 
   constructor(
     public dialogRef: MatDialogRef<DebtFormDialogComponent>,

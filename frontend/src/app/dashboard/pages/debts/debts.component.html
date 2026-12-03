@@ -55,11 +55,7 @@
               <!-- ===== EN CUOTAS: como la vista del banco ===== -->
               <div class="headline-row">
                 <span class="headline">
-                  @if (debt.progress.isFinished) {
-                    {{ debt.totalInstallments }} de {{ debt.totalInstallments }} pagadas
-                  } @else {
-                    Cuota {{ debt.progress.nextInstallmentNumber }} de {{ debt.totalInstallments }}
-                  }
+                  {{ debt.progress.paidInstallments }} de {{ debt.totalInstallments }} pagadas
                 </span>
                 <span class="status-chip" [attr.data-status]="debt.progress.status">
                   {{ statusLabel(debt) }}
@@ -90,7 +86,8 @@
               @if (debt.progress.nextDueDate) {
                 <div class="due-line">
                   <mat-icon>event</mat-icon>
-                  Vence el {{ formatShortDay(debt.progress.nextDueDate) }}
+                  Próxima: cuota {{ debt.progress.nextInstallmentNumber }} · vence el
+                  {{ formatShortDay(debt.progress.nextDueDate) }}
                 </div>
               }
 

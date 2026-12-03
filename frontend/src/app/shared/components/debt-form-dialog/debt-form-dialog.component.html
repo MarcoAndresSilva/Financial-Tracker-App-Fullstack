@@ -76,7 +76,11 @@
 
       <mat-form-field appearance="outline" class="day-field">
         <mat-label>Día de vencimiento</mat-label>
-        <input matInput formControlName="dueDay" type="number" min="1" max="31" />
+        <mat-select formControlName="dueDay">
+          @for (day of monthDays; track day) {
+            <mat-option [value]="day">{{ day }}</mat-option>
+          }
+        </mat-select>
         <mat-hint>El día del mes en que vence cada cuota.</mat-hint>
       </mat-form-field>
 

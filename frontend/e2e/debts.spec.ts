@@ -1,4 +1,4 @@
-import { Page, expect, test } from '@playwright/test';
+import { Locator, Page, expect, test } from '@playwright/test';
 import {
   createDebt,
   createExpense,
@@ -25,6 +25,17 @@ const hipotecario = {
   initialPaidInstallments: 41,
   nextDueDate: '2026-12-01',
 };
+
+/** El día de vencimiento es un mat-select de 1 a 31: "1" no debe calzar con "10"–"19". */
+async function pickDueDay(dialog: Locator, day: string): Promise<void> {
+  const page = dialog.page();
+  await dialog
+    .locator('mat-form-field')
+    .filter({ hasText: 'Día de vencimiento' })
+    .click();
+  await page.getByRole('option', { name: day, exact: true }).click();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+}
 
 const debtCard = (page: Page, name: string) =>
   page.locator('mat-card').filter({ hasText: name });
@@ -54,7 +65,7 @@ test.describe('Deudas', () => {
     await dialog.getByLabel('Valor de la cuota', { exact: true }).fill('8.44');
     await dialog.getByLabel('Total de cuotas', { exact: true }).fill('300');
     await dialog.getByLabel('Cuotas ya pagadas', { exact: true }).fill('41');
-    await dialog.getByLabel('Día de vencimiento', { exact: true }).fill('1');
+    await pickDueDay(dialog, '1');
 
     // El 1 de noviembre ya pasó: sugiere el 1 de diciembre como la próxima.
     await expect(
@@ -69,12 +80,39 @@ test.describe('Deudas', () => {
     await expect(dialog).toHaveCount(0);
 
     const card = debtCard(page, 'Hipotecario');
-    await expect(card).toContainText('Cuota 42 de 300');
+    await expect(card).toContainText('41 de 300 pagadas');
     await expect(card).toContainText('UF 8,44');
     await expect(card).toContainText('≈ $348.778');
-    await expect(card).toContainText('Vence el 1 dic 2026');
+    await expect(card).toContainText('Próxima: cuota 42 · vence el 1 dic 2026');
     await expect(card).toContainText('Te quedan 259 cuotas');
     await expect(card).toContainText('Terminas en jun 2048');
+  });
+
+  test('editar el día de vencimiento de una deuda ya creada (Pasos 87 y 88)', async ({
+    page,
+    request,
+  }) => {
+    // Bug (Paso 87): al borrar el día tipeado, Guardar no se habilitaba nunca.
+    // Desde el Paso 88 el día se elige de una lista, sin estado vacío.
+    const user = await createUser(request, 'Marco');
+    await createDebt(request, user, hipotecario);
+    await openDashboardAs(page, user);
+    await page.goto('/dashboard/debts');
+
+    const card = debtCard(page, 'Hipotecario');
+    await card.getByRole('button', { name: 'Editar deuda' }).click();
+    const dialog = page.getByRole('dialog');
+
+    await pickDueDay(dialog, '5');
+
+    const save = dialog.getByRole('button', { name: 'Guardar' });
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(dialog).toHaveCount(0);
+
+    // Mismo mes, otro día; lo pagado no cambia.
+    await expect(card).toContainText('Próxima: cuota 42 · vence el 5 dic 2026');
+    await expect(card).toContainText('41 de 300 pagadas');
   });
 
   test('"Registrar pago" abre la transacción ya lista y suma la cuota', async ({
@@ -100,8 +138,8 @@ test.describe('Deudas', () => {
     await dialog.getByRole('button', { name: 'Guardar' }).click();
     await expect(dialog).toHaveCount(0);
 
-    await expect(card).toContainText('Cuota 43 de 300');
-    await expect(card).toContainText('Vence el 1 ene 2027');
+    await expect(card).toContainText('42 de 300 pagadas');
+    await expect(card).toContainText('Próxima: cuota 43 · vence el 1 ene 2027');
   });
 
   test('el formulario de transacción reconoce la subcategoría de una deuda', async ({
