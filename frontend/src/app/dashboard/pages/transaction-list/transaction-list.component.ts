@@ -53,6 +53,7 @@ import { Wallet } from '../../../user/types/user.types';
 import { MatDialog } from '@angular/material/dialog';
 import { dateToApiString } from '../../../shared/utils/date.util';
 import { MonthSelectorComponent } from '../../../shared/components/month-selector/month-selector.component';
+import { PendingIds } from '../../../shared/utils/pending-ids';
 
 @Component({
   selector: 'app-transaction-list',
@@ -68,6 +69,9 @@ import { MonthSelectorComponent } from '../../../shared/components/month-selecto
   styleUrls: ['./transaction-list.component.scss'],
 })
 export class TransactionListComponent implements OnInit {
+  /** Botones de eliminar bloqueados mientras su petición está en curso (Paso 91). */
+  readonly deleting = new PendingIds();
+
   private transactionService = inject(TransactionService);
   private WalletContext = inject(WalletContextService);
   private periodContext = inject(PeriodContextService);
@@ -374,6 +378,7 @@ export class TransactionListComponent implements OnInit {
   }
 
   onDelete(transactionId: string): void {
+    if (this.deleting.has(transactionId)) return;
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       width: '350px',
       data: {
@@ -387,7 +392,9 @@ export class TransactionListComponent implements OnInit {
       .afterClosed()
       .pipe(filter((result) => result === true))
       .subscribe(() => {
-        this.transactionService.deleteTransaction(transactionId).subscribe({
+        this.deleting
+          .track(transactionId, this.transactionService.deleteTransaction(transactionId))
+          .subscribe({
           next: () => {
             this.loadTransactions();
           },

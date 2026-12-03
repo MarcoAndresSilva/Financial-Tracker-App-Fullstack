@@ -183,6 +183,7 @@
               mat-icon-button
               class="wallet-delete-button"
               matTooltip="Eliminar wallet"
+              [disabled]="deleting.has(wallet.id)"
               (click)="deleteWallet(wallet, $event)"
             >
               <mat-icon>delete</mat-icon>

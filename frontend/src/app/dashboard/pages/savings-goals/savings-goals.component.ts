@@ -17,6 +17,7 @@ import {
 } from '../../../shared/components/savings-goal-form-dialog/savings-goal-form-dialog.component';
 import { ContributeDialogComponent } from '../../../shared/components/contribute-dialog/contribute-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { PendingIds } from '../../../shared/utils/pending-ids';
 
 interface SavingsGoalView extends SavingsGoal {
   percentage: number;
@@ -31,6 +32,9 @@ interface SavingsGoalView extends SavingsGoal {
   styleUrls: ['./savings-goals.component.scss'],
 })
 export class SavingsGoalsComponent implements OnInit, OnDestroy {
+  /** Botones de eliminar bloqueados mientras su petición está en curso (Paso 91). */
+  readonly deleting = new PendingIds();
+
   private savingsGoalService = inject(SavingsGoalService);
   private walletContext = inject(WalletContextService);
   private notification = inject(NotificationService);
@@ -130,6 +134,7 @@ export class SavingsGoalsComponent implements OnInit, OnDestroy {
   }
 
   deleteGoal(goal: SavingsGoalView): void {
+    if (this.deleting.has(goal.id)) return;
     this.dialog
       .open(ConfirmDialogComponent, {
         width: '350px',
@@ -141,7 +146,7 @@ export class SavingsGoalsComponent implements OnInit, OnDestroy {
       .afterClosed()
       .pipe(filter((result) => result === true))
       .subscribe(() => {
-        this.savingsGoalService.deleteSavingsGoal(goal.id).subscribe({
+        this.deleting.track(goal.id, this.savingsGoalService.deleteSavingsGoal(goal.id)).subscribe({
           next: () => {
             this.notification.success('Meta eliminada.');
             this.loadGoals();

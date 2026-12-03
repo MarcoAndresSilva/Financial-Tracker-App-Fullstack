@@ -33,6 +33,7 @@ import {
   WalletSettingsDialogComponent,
   WalletSettingsResult,
 } from '../../../shared/components/wallet-settings-dialog/wallet-settings-dialog.component';
+import { PendingIds } from '../../../shared/utils/pending-ids';
 
 // Si no hay actividad del usuario en la app por este tiempo, se cierra la
 // sesión sola — más corto que el vencimiento del JWT (60 min, Paso 3), para
@@ -47,6 +48,9 @@ const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000;
   styleUrl: './dashboard-layout.component.scss',
 })
 export class DashboardLayoutComponent implements OnDestroy {
+  /** Botones de eliminar bloqueados mientras su petición está en curso (Paso 91). */
+  readonly deleting = new PendingIds();
+
   private walletContext = inject(WalletContextService);
   private authService = inject(AuthService);
   private walletService = inject(WalletService);
@@ -218,6 +222,7 @@ export class DashboardLayoutComponent implements OnDestroy {
   }
 
   deleteWallet(wallet: MyWallet, event: Event): void {
+    if (this.deleting.has(wallet.id)) return;
     event.stopPropagation();
 
     const message =
@@ -233,7 +238,7 @@ export class DashboardLayoutComponent implements OnDestroy {
       .afterClosed()
       .pipe(filter((result) => result === true))
       .subscribe(() => {
-        this.walletService.deleteWallet(wallet.id).subscribe({
+        this.deleting.track(wallet.id, this.walletService.deleteWallet(wallet.id)).subscribe({
           next: () => {
             this.notification.success(`"${wallet.name}" fue eliminada.`);
             this.loadMyWallets();

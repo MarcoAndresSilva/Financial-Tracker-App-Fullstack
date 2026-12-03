@@ -20,6 +20,7 @@ import {
   NameFormDialogData,
 } from '../../../shared/components/name-form-dialog/name-form-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { PendingIds } from '../../../shared/utils/pending-ids';
 
 @Component({
   selector: 'app-categories',
@@ -29,6 +30,9 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
   styleUrls: ['./categories.component.scss'],
 })
 export class CategoriesComponent implements OnInit, OnDestroy {
+  /** Botones de eliminar bloqueados mientras su petición está en curso (Paso 91). */
+  readonly deleting = new PendingIds();
+
   private categoryService = inject(CategoryService);
   private subcategoryService = inject(SubcategoryService);
   private walletContext = inject(WalletContextService);
@@ -118,11 +122,12 @@ export class CategoriesComponent implements OnInit, OnDestroy {
   }
 
   deleteCategory(category: Category): void {
+    if (this.deleting.has(category.id)) return;
     this.openConfirmDialog(
       'Eliminar categoría',
       `¿Eliminar "${category.name}"? También se eliminan sus subcategorías.`
     ).subscribe(() => {
-      this.categoryService.deleteCategory(category.id).subscribe({
+      this.deleting.track(category.id, this.categoryService.deleteCategory(category.id)).subscribe({
         next: () => {
           this.notification.success('Categoría eliminada.');
           this.loadCategories();
@@ -170,11 +175,14 @@ export class CategoriesComponent implements OnInit, OnDestroy {
   }
 
   deleteSubcategory(category: Category, subcategory: Subcategory): void {
+    if (this.deleting.has(subcategory.id)) return;
     this.openConfirmDialog(
       'Eliminar subcategoría',
       `¿Eliminar "${subcategory.name}"?`
     ).subscribe(() => {
-      this.subcategoryService.deleteSubcategory(subcategory.id).subscribe({
+      this.deleting
+        .track(subcategory.id, this.subcategoryService.deleteSubcategory(subcategory.id))
+        .subscribe({
         next: () => {
           this.notification.success('Subcategoría eliminada.');
           this.loadSubcategories(category.id);

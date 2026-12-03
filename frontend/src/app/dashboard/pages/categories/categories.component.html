@@ -51,6 +51,7 @@
           <button
             mat-icon-button
             matTooltip="Eliminar categoría"
+            [disabled]="deleting.has(category.id)"
             (click)="deleteCategory(category)"
           >
             <mat-icon>delete</mat-icon>
@@ -89,6 +90,7 @@
             <button
               mat-icon-button
               matTooltip="Eliminar subcategoría"
+              [disabled]="deleting.has(sub.id)"
               (click)="deleteSubcategory(category, sub)"
             >
               <mat-icon>delete</mat-icon>

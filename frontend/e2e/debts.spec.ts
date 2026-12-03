@@ -5,6 +5,7 @@ import {
   createUser,
   openDashboardAs,
   pickOption,
+  slowDown,
 } from './helpers';
 
 /**
@@ -121,6 +122,32 @@ test.describe('Deudas', () => {
 
     await page.goto('/dashboard/transactions');
     await expect(page.getByText('Cuota 1 de 48 · CAE')).toBeVisible();
+  });
+
+  test('con el backend lento, el botón eliminar se bloquea y se borra una sola vez (Paso 91)', async ({
+    page,
+    request,
+  }) => {
+    const user = await createUser(request, 'Marco');
+    await createDebt(request, user, hipotecario);
+    await openDashboardAs(page, user);
+    await page.goto('/dashboard/debts');
+
+    const deletes = await slowDown(
+      page,
+      (url, method) => method === 'DELETE' && url.pathname.startsWith('/debts/'),
+      2000,
+    );
+    const card = debtCard(page, 'Hipotecario');
+    const deleteButton = card.getByRole('button', { name: 'Eliminar deuda' });
+
+    await deleteButton.click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Sí, eliminar' }).click();
+
+    // Mientras el backend responde, no se puede volver a eliminar.
+    await expect(deleteButton).toBeDisabled();
+    await expect(card).toHaveCount(0);
+    expect(deletes.count()).toBe(1);
   });
 
   test('editar el día de vencimiento de una deuda ya creada (Pasos 87 y 88)', async ({

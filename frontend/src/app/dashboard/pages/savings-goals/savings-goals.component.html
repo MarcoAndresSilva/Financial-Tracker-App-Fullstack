@@ -45,6 +45,7 @@
             <button
               mat-icon-button
               matTooltip="Eliminar meta"
+              [disabled]="deleting.has(goal.id)"
               (click)="deleteGoal(goal)"
             >
               <mat-icon>delete</mat-icon>

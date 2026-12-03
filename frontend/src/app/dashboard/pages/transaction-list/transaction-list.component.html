@@ -283,7 +283,7 @@
           <mat-icon>edit</mat-icon>
           <span>Editar</span>
         </button>
-        <button mat-menu-item (click)="onDelete(transaction.id)">
+        <button mat-menu-item [disabled]="deleting.has(transaction.id)" (click)="onDelete(transaction.id)">
           <mat-icon>delete</mat-icon>
           <span>Eliminar</span>
         </button>

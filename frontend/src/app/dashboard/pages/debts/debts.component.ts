@@ -26,6 +26,7 @@ import {
   formatMonthYear,
   formatShortDay,
 } from '../../../shared/utils/date.util';
+import { PendingIds } from '../../../shared/utils/pending-ids';
 
 /**
  * Deudas (Paso 78): una tarjeta por deuda, al estilo de la vista del banco
@@ -40,6 +41,9 @@ import {
   styleUrls: ['./debts.component.scss'],
 })
 export class DebtsComponent implements OnInit, OnDestroy {
+  /** Botones de eliminar bloqueados mientras su petición está en curso (Paso 91). */
+  readonly deleting = new PendingIds();
+
   private debtService = inject(DebtService);
   private walletContext = inject(WalletContextService);
   private notification = inject(NotificationService);
@@ -187,6 +191,7 @@ export class DebtsComponent implements OnInit, OnDestroy {
   }
 
   deleteDebt(debt: Debt): void {
+    if (this.deleting.has(debt.id)) return;
     this.dialog
       .open(ConfirmDialogComponent, {
         width: '380px',
@@ -198,7 +203,7 @@ export class DebtsComponent implements OnInit, OnDestroy {
       .afterClosed()
       .pipe(filter((result) => result === true))
       .subscribe(() => {
-        this.debtService.deleteDebt(debt.id).subscribe({
+        this.deleting.track(debt.id, this.debtService.deleteDebt(debt.id)).subscribe({
           next: () => {
             this.notification.success('Deuda eliminada.');
             this.loadDebts();

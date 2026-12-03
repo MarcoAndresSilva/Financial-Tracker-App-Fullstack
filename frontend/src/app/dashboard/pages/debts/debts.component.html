@@ -45,7 +45,7 @@
                 <button mat-icon-button matTooltip="Editar deuda" aria-label="Editar deuda" (click)="editDebt(debt)">
                   <mat-icon>edit</mat-icon>
                 </button>
-                <button mat-icon-button matTooltip="Eliminar deuda" aria-label="Eliminar deuda" (click)="deleteDebt(debt)">
+                <button mat-icon-button matTooltip="Eliminar deuda" aria-label="Eliminar deuda" [disabled]="deleting.has(debt.id)" (click)="deleteDebt(debt)">
                   <mat-icon>delete</mat-icon>
                 </button>
               </span>
