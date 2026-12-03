@@ -214,7 +214,10 @@ export class DebtFormDialogComponent {
     }
 
     if (this.isEditMode) {
-      const [y, m] = (nextDueDate.value as string).split('-').map(Number);
+      // El mes sale de la deuda guardada y no del control: al borrar el día el
+      // control queda en null y no habría de dónde sacarlo (Paso 87).
+      const original = this.data.debt as { nextDueDateAtStart: string };
+      const [y, m] = original.nextDueDateAtStart.slice(0, 10).split('-').map(Number);
       nextDueDate.setValue(isoDay(y, m - 1, day));
       return;
     }
