@@ -13,6 +13,7 @@ import { WalletModule } from './wallet/wallet.module';
 import { SavingsGoalModule } from './savings-goal/savings-goal.module';
 import { DebtModule } from './debt/debt.module';
 import { BudgetModule } from './budget/budget.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { BudgetModule } from './budget/budget.module';
     SavingsGoalModule,
     DebtModule,
     BudgetModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [AppService],
