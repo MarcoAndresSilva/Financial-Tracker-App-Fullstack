@@ -54,6 +54,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { dateToApiString } from '../../../shared/utils/date.util';
 import { MonthSelectorComponent } from '../../../shared/components/month-selector/month-selector.component';
 import { PendingIds } from '../../../shared/utils/pending-ids';
+import { AiTransactionFlowService } from '../../../ai/services/ai-transaction-flow.service';
 
 @Component({
   selector: 'app-transaction-list',
@@ -71,6 +72,7 @@ import { PendingIds } from '../../../shared/utils/pending-ids';
 export class TransactionListComponent implements OnInit {
   /** Botones de eliminar bloqueados mientras su petición está en curso (Paso 91). */
   readonly deleting = new PendingIds();
+  private aiFlow = inject(AiTransactionFlowService);
 
   private transactionService = inject(TransactionService);
   private WalletContext = inject(WalletContextService);
@@ -356,6 +358,14 @@ export class TransactionListComponent implements OnInit {
       if (result) {
         this.loadTransactions();
       }
+    });
+  }
+
+  /** "Añadir con IA" (Paso 93): frase → formulario completado → guardar. */
+  openAiFlow(): void {
+    if (!this.activeWallet) return;
+    this.aiFlow.start(this.activeWallet.id).subscribe((saved) => {
+      if (saved) this.loadTransactions();
     });
   }
 

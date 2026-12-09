@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { Subject, combineLatest, takeUntil } from 'rxjs';
 import { TransactionFormComponent } from '../../../transactions/components/transaction-form/transaction-form.component';
+import { AiTransactionFlowService } from '../../../ai/services/ai-transaction-flow.service';
 import { TransactionService } from '../../../transactions/services/transaction.service';
 import { Transaction } from '../../../transactions/services/transaction.types';
 import {
@@ -127,6 +128,7 @@ export class HomeComponent implements OnInit {
   private periodContext = inject(PeriodContextService);
   private budgetService = inject(BudgetService);
   private dialog = inject(MatDialog);
+  private aiFlow = inject(AiTransactionFlowService);
 
   // Vista rápida: los últimos movimientos del mes activo (máx. 5).
   readonly RECENT_LIMIT = 5;
@@ -221,6 +223,16 @@ export class HomeComponent implements OnInit {
   // Alta rápida de transacción sin salir del Home: mismo diálogo que usa
   // TransactionListComponent. Al cerrarse con éxito se recargan los agregados
   // del dashboard (resumen del mes, carita, barras) para reflejar el movimiento.
+  /** "Añadir con IA" (Paso 93): frase → formulario completado → guardar. */
+  openAiFlow(): void {
+    if (!this.activeWallet) return;
+    this.aiFlow.start(this.activeWallet.id).subscribe((saved) => {
+      if (saved && this.activeWallet) {
+        this.loadDashboardData(this.activeWallet, this.activePeriod);
+      }
+    });
+  }
+
   openTransactionForm(): void {
     if (!this.activeWallet) return;
     const dialogRef = this.dialog.open(TransactionFormComponent, {

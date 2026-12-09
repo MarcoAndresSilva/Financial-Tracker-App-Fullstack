@@ -68,11 +68,29 @@
   display: none;
 }
 
-.fab-add-button-mobile {
+.fab-stack-mobile {
   position: fixed;
   bottom: 1.5rem;
   right: 1.5rem;
   z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+// "Añadir con IA" (Paso 93): secundario, con el dorado de la marca.
+.ai-button {
+  border-color: var(--app-accent) !important;
+
+  mat-icon {
+    color: var(--app-accent);
+  }
+}
+
+.ai-fab {
+  background: var(--mat-sys-surface-container-high) !important;
+  color: var(--app-accent) !important;
 }
 
 // Mobile: los botones de la toolbar quedan solo con ícono para caber en una
@@ -97,7 +115,7 @@
     flex: 1;
     justify-content: flex-end;
   }
-  .fab-add-button-mobile {
+  .fab-stack-mobile {
     display: none;
   }
   .add-button-desktop {

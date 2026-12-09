@@ -48,8 +48,30 @@
 // un botón con texto en desktop. El FAB va anclado al header (no `position:
 // fixed` al fondo como en Transacciones) porque acá se pidió expresamente
 // arriba, frente a "Home".
+.page-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
 .add-transaction-desktop {
   display: none;
+}
+
+// "Añadir con IA" (Paso 93): secundario al lado del principal. Borde y
+// ícono en el dorado de la marca para que se distinga sin competir.
+.ai-button {
+  border-color: var(--app-accent) !important;
+
+  mat-icon {
+    color: var(--app-accent);
+  }
+}
+
+.ai-fab {
+  background: var(--mat-sys-surface-container-high) !important;
+  color: var(--app-accent) !important;
 }
 
 .add-transaction-mobile {

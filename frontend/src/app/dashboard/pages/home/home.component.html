@@ -5,25 +5,43 @@
       Home
     </h1>
     <app-month-selector class="page-header__month"></app-month-selector>
-    <!-- Alta rápida de transacción: botón con texto en desktop, FAB en mobile -->
-    <button
-      mat-flat-button
-      color="primary"
-      class="add-transaction-desktop"
-      (click)="openTransactionForm()"
-    >
-      <mat-icon>add</mat-icon>
-      <span>Añadir transacción</span>
-    </button>
-    <button
-      mat-fab
-      color="primary"
-      class="add-transaction-mobile"
-      aria-label="Añadir transacción"
-      (click)="openTransactionForm()"
-    >
-      <mat-icon>add</mat-icon>
-    </button>
+    <!-- Alta rápida: con IA (Paso 93) o a mano. Con texto en desktop, FABs en mobile -->
+    <div class="page-header__actions">
+      <button
+        mat-stroked-button
+        class="add-transaction-desktop ai-button"
+        (click)="openAiFlow()"
+      >
+        <mat-icon>auto_awesome</mat-icon>
+        <span>Añadir con IA</span>
+      </button>
+      <button
+        mat-flat-button
+        color="primary"
+        class="add-transaction-desktop"
+        (click)="openTransactionForm()"
+      >
+        <mat-icon>add</mat-icon>
+        <span>Añadir transacción</span>
+      </button>
+      <button
+        mat-mini-fab
+        class="add-transaction-mobile ai-fab"
+        aria-label="Añadir con IA"
+        (click)="openAiFlow()"
+      >
+        <mat-icon>auto_awesome</mat-icon>
+      </button>
+      <button
+        mat-fab
+        color="primary"
+        class="add-transaction-mobile"
+        aria-label="Añadir transacción"
+        (click)="openTransactionForm()"
+      >
+        <mat-icon>add</mat-icon>
+      </button>
+    </div>
   </div>
 
   <!-- ======================= ALERTA DE GASTO DEL MES ======================= -->

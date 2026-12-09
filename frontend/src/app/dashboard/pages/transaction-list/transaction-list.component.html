@@ -51,7 +51,16 @@
             selectionMode ? "Salir" : "Seleccionar"
           }}</span>
         </button>
-        <!-- Botón para DESKTOP -->
+        <!-- Botones para DESKTOP: con IA (Paso 93) y a mano -->
+        <button
+          mat-stroked-button
+          type="button"
+          class="add-button-desktop ai-button"
+          (click)="openAiFlow()"
+        >
+          <mat-icon>auto_awesome</mat-icon>
+          <span>Añadir con IA</span>
+        </button>
         <button
           mat-flat-button
           color="primary"
@@ -304,13 +313,23 @@
     </div>
   </div>
 
-  <!-- Botón Flotante de Acción (FAB) -->
-  <button
-    mat-fab
-    color="primary"
-    class="fab-add-button-mobile"
-    (click)="openTransactionForm()"
-  >
-    <mat-icon>add</mat-icon>
-  </button>
+  <!-- Botones flotantes (mobile): con IA (Paso 93) encima del de añadir -->
+  <div class="fab-stack-mobile">
+    <button
+      mat-mini-fab
+      class="ai-fab"
+      aria-label="Añadir con IA"
+      (click)="openAiFlow()"
+    >
+      <mat-icon>auto_awesome</mat-icon>
+    </button>
+    <button
+      mat-fab
+      color="primary"
+      aria-label="Añadir transacción"
+      (click)="openTransactionForm()"
+    >
+      <mat-icon>add</mat-icon>
+    </button>
+  </div>
 </div>
