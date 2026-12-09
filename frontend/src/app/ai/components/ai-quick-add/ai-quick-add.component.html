@@ -1,0 +1,30 @@
+<form class="ai-quick-add" [formGroup]="form" (ngSubmit)="submit()">
+  <mat-form-field appearance="outline" class="ai-field" subscriptSizing="dynamic">
+    <mat-label>¿Qué gastaste o recibiste?</mat-label>
+    <input
+      matInput
+      type="text"
+      formControlName="text"
+      [maxlength]="maxLength"
+      placeholder="Ej: gasté 15 lucas en el súper ayer"
+      enterkeyhint="send"
+      autocomplete="off"
+      cdkFocusInitial
+    />
+  </mat-form-field>
+  <button
+    mat-flat-button
+    color="primary"
+    type="submit"
+    class="ai-submit"
+    [disabled]="!canSubmit"
+    [attr.aria-label]="isThinking ? 'Pensando…' : 'Completar con IA'"
+  >
+    @if (isThinking) {
+      <mat-spinner diameter="18"></mat-spinner>
+    } @else {
+      <mat-icon>send</mat-icon>
+    }
+    <span class="ai-submit__label">{{ isThinking ? "Pensando…" : "Completar" }}</span>
+  </button>
+</form>

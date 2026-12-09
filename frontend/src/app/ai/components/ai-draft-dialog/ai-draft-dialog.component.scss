@@ -1,0 +1,49 @@
+// Diálogo "Añadir con IA" (Paso 93).
+.ai-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  mat-icon {
+    color: var(--app-accent);
+  }
+}
+
+.ai-intro {
+  margin: 0 0 1rem;
+  color: var(--app-text-muted);
+  font-size: 0.9rem;
+}
+
+// Ejemplos como "chips" que se tocan: muestran qué se puede escribir sin
+// tener que leer instrucciones.
+.ai-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+}
+
+.ai-examples__label {
+  font-size: 0.8rem;
+  color: var(--app-text-muted);
+}
+
+.ai-example {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--app-accent);
+    background: color-mix(in srgb, var(--app-accent) 12%, transparent);
+  }
+}

@@ -1,0 +1,33 @@
+// "Añadir con IA" (Paso 93): caja + botón en una fila; en mobile el botón
+// queda solo con el ícono para dejarle el ancho a la frase.
+.ai-quick-add {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ai-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-submit {
+  flex-shrink: 0;
+  height: 48px;
+
+  mat-spinner {
+    display: inline-block;
+    margin-right: 0.4rem;
+    vertical-align: middle;
+  }
+}
+
+@media (max-width: 480px) {
+  .ai-submit__label {
+    display: none;
+  }
+
+  .ai-submit mat-spinner {
+    margin-right: 0;
+  }
+}

@@ -1,0 +1,29 @@
+<h2 mat-dialog-title class="ai-title">
+  <mat-icon>auto_awesome</mat-icon>
+  Añadir con IA
+</h2>
+
+<div mat-dialog-content>
+  <p class="ai-intro">
+    Escríbelo como se lo contarías a alguien. Te dejamos el formulario listo para
+    revisar antes de guardar.
+  </p>
+
+  <app-ai-quick-add
+    [walletId]="data.walletId"
+    (draft)="onDraft($event)"
+  ></app-ai-quick-add>
+
+  <div class="ai-examples">
+    <span class="ai-examples__label">Por ejemplo:</span>
+    @for (example of examples; track example) {
+      <button type="button" class="ai-example" (click)="useExample(example)">
+        {{ example }}
+      </button>
+    }
+  </div>
+</div>
+
+<div mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close>Cancelar</button>
+</div>
