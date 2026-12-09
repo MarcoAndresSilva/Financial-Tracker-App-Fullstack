@@ -57,6 +57,8 @@ export default defineConfig({
         JWT_SECRET: 'jwt-secret-solo-para-tests',
         // UF fija: los tests no dependen de mindicador.cl ni del día.
         UF_FIXED_VALUE: '41324.4',
+        // Claude falso (Paso 93): "Añadir con IA" sin gastar créditos ni red.
+        AI_FAKE_EXTRACTOR: '1',
       },
       reuseExistingServer: !process.env['CI'],
       timeout: 120_000,
