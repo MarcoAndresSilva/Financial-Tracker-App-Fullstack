@@ -5,6 +5,11 @@ import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { UfService } from '../../src/common/indicators/uf.service';
+import {
+  ExtractInput,
+  TransactionExtractor,
+} from '../../src/ai/transaction-extractor';
+import { RawDraft } from '../../src/ai/transaction-draft';
 
 /** Valor de UF fijo para los tests (nunca se consulta la API real). */
 export const TEST_UF_VALUE = 41324.4;
@@ -14,8 +19,25 @@ export const TEST_UF_VALUE = 41324.4;
  * con la misma configuración global que main.ts. No abre un puerto: supertest
  * le habla directo al servidor HTTP en memoria.
  */
+/**
+ * Claude falso por defecto (Paso 92): elige la primera subcategoría que se le
+ * ofrece. Los tests de IA pasan el suyo para controlar la respuesta y ver qué
+ * recibió; ningún test llama a la API real de Anthropic.
+ */
+const defaultExtract = (input: ExtractInput): Promise<RawDraft> =>
+  Promise.resolve({
+    type: 'EXPENSE',
+    amount: 1000,
+    date: input.today,
+    subcategoryId: input.options[0]?.subcategoryId ?? null,
+    description: 'Borrador de prueba',
+  });
+
 export async function createTestApp(
-  options: { ufValue?: number | null } = {},
+  options: {
+    ufValue?: number | null;
+    extract?: (input: ExtractInput) => Promise<RawDraft>;
+  } = {},
 ): Promise<INestApplication<App>> {
   // La UF real viene de una API externa: en los tests se reemplaza por un valor
   // fijo (o null, para probar qué pasa si la API no responde).
@@ -26,6 +48,8 @@ export async function createTestApp(
   })
     .overrideProvider(UfService)
     .useValue({ getUfValue: () => Promise.resolve(ufValue) })
+    .overrideProvider(TransactionExtractor)
+    .useValue({ extract: options.extract ?? defaultExtract })
     .compile();
 
   const app = moduleRef.createNestApplication<INestApplication<App>>();

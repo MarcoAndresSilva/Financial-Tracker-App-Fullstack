@@ -279,6 +279,13 @@ describe('Autorización por wallet (e2e)', () => {
         amount: 1,
       }),
     },
+    // Añadir con IA (Paso 92): el modelo vería las categorías de la wallet.
+    {
+      name: 'pedir un borrador de transacción con IA',
+      method: 'post',
+      path: () => '/ai/transaction-draft',
+      body: (d) => ({ walletId: d.walletId, text: 'gasté 1000 en el súper' }),
+    },
     // La wallet misma
     {
       name: 'ver miembros de la wallet',
