@@ -29,6 +29,7 @@ const defaultExtract = (input: ExtractInput): Promise<RawDraft> =>
     type: 'EXPENSE',
     amount: 1000,
     date: input.today,
+    categoryId: input.options[0]?.categoryId ?? null,
     subcategoryId: input.options[0]?.subcategoryId ?? null,
     description: 'Borrador de prueba',
   });

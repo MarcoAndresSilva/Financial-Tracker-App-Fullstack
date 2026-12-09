@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import {
   buildSystemPrompt,
+  CategoryChoice,
   CategoryOption,
   RawDraft,
   RawDraftSchema,
@@ -11,10 +12,14 @@ import {
 export interface ExtractInput {
   /** La frase tal como la escribió el usuario. */
   text: string;
+  /** Todas las categorías de la wallet, también las sin subcategorías. */
+  categories: CategoryChoice[];
   /** Las subcategorías de la wallet, entre las que el modelo elige. */
   options: CategoryOption[];
   /** Hoy en Chile, 'YYYY-MM-DD' (el modelo no sabe qué día es). */
   today: string;
+  /** El nombre de quien escribe (para "me pagaron" en wallets compartidas). */
+  userName: string | null;
 }
 
 /**
@@ -48,7 +53,7 @@ export class TransactionExtractor {
     const response = await this.getClient().messages.parse({
       model: MODEL,
       max_tokens: MAX_TOKENS,
-      system: buildSystemPrompt(input.options, input.today),
+      system: buildSystemPrompt(input),
       messages: [{ role: 'user', content: input.text }],
       output_config: {
         // Salidas estructuradas: la respuesta SIEMPRE tiene la forma del

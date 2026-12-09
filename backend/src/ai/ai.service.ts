@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PermissionsService } from '../common/permissions/permissions.service';
 import { TransactionDraftDto } from './dto/transaction-draft.dto';
 import {
+  CategoryChoice,
   CategoryOption,
   sanitizeDraft,
   TransactionDraft,
@@ -31,22 +32,25 @@ export class AiService {
   ) {}
 
   async transactionDraft(
-    userId: string,
+    user: { id: string; name: string | null },
     dto: TransactionDraftDto,
   ): Promise<TransactionDraft> {
+    const userId = user.id;
     // Antes que nada: el modelo vería los nombres de las categorías.
     await this.permissions.checkWalletMembership(userId, dto.walletId);
 
-    const options = await this.categoryOptions(dto.walletId);
+    const { categories, options } = await this.walletCategories(dto.walletId);
     const today = todayInChileIso();
 
     try {
       const raw = await this.extractor.extract({
         text: dto.text.trim(),
+        categories,
         options,
         today,
+        userName: user.name,
       });
-      return sanitizeDraft(raw, { options, today });
+      return sanitizeDraft(raw, { categories, options, today });
     } catch (error) {
       // Cualquier falla del modelo (sin key, sin red, límite, negativa) es
       // "el asistente no está disponible": el formulario manual sigue ahí.
@@ -57,18 +61,36 @@ export class AiService {
     }
   }
 
-  /** Las subcategorías de la wallet, con el nombre de su categoría. */
-  private async categoryOptions(walletId: string): Promise<CategoryOption[]> {
-    const subcategories = await this.prisma.subcategory.findMany({
-      where: { category: { walletId } },
-      select: { id: true, name: true, category: { select: { name: true } } },
-      orderBy: [{ category: { name: 'asc' } }, { name: 'asc' }],
+  /**
+   * Las categorías de la wallet (también las que no tienen subcategorías) y
+   * sus subcategorías, en una sola consulta.
+   */
+  private async walletCategories(
+    walletId: string,
+  ): Promise<{ categories: CategoryChoice[]; options: CategoryOption[] }> {
+    const rows = await this.prisma.category.findMany({
+      where: { walletId },
+      select: {
+        id: true,
+        name: true,
+        subcategories: {
+          select: { id: true, name: true },
+          orderBy: { name: 'asc' },
+        },
+      },
+      orderBy: { name: 'asc' },
     });
-    return subcategories.map((s) => ({
-      subcategoryId: s.id,
-      category: s.category.name,
-      subcategory: s.name,
-    }));
+    return {
+      categories: rows.map((c) => ({ categoryId: c.id, name: c.name })),
+      options: rows.flatMap((c) =>
+        c.subcategories.map((s) => ({
+          subcategoryId: s.id,
+          categoryId: c.id,
+          category: c.name,
+          subcategory: s.name,
+        })),
+      ),
+    };
   }
 }
 

@@ -23,7 +23,11 @@ describe('Añadir con IA (e2e)', () => {
   let walletId: string;
   let superId: string;
   let sueldoId: string;
+  let comidaId: string;
+  let ingresosId: string;
   let otherWalletSubId: string;
+  let otherWalletCatId: string;
+  let transporteId: string;
 
   // --- Claude falso, controlado por cada test ---
   let nextResponse: () => Promise<RawDraft>;
@@ -38,6 +42,7 @@ describe('Añadir con IA (e2e)', () => {
         type: 'EXPENSE',
         amount: 15000,
         date: '2026-12-07',
+        categoryId: comidaId,
         subcategoryId: superId,
         description: 'Súper',
         ...override,
@@ -68,7 +73,10 @@ describe('Añadir con IA (e2e)', () => {
       .set(bearer(token))
       .send({ name: sub, categoryId: cat.body.id })
       .expect(201);
-    return subcategory.body.id as string;
+    return {
+      subcategoryId: subcategory.body.id as string,
+      categoryId: cat.body.id as string,
+    };
   };
 
   beforeAll(async () => {
@@ -76,17 +84,31 @@ describe('Añadir con IA (e2e)', () => {
     await resetDatabase(app);
     user = await createUser(app, 'Marco');
     walletId = user.personalWalletId;
-    superId = await createSub(user.token, walletId, 'Comida', 'Supermercado');
-    sueldoId = await createSub(user.token, walletId, 'Ingresos', 'Sueldo');
+    ({ subcategoryId: superId, categoryId: comidaId } = await createSub(
+      user.token,
+      walletId,
+      'Comida',
+      'Supermercado',
+    ));
+    ({ subcategoryId: sueldoId, categoryId: ingresosId } = await createSub(
+      user.token,
+      walletId,
+      'Ingresos',
+      'Sueldo',
+    ));
 
     // Otra persona con su propia subcategoría: nunca debe ofrecérsele al modelo.
     const other = await createUser(app, 'Beto');
-    otherWalletSubId = await createSub(
-      other.token,
-      other.personalWalletId,
-      'Secreto',
-      'Ajena',
-    );
+    ({ subcategoryId: otherWalletSubId, categoryId: otherWalletCatId } =
+      await createSub(other.token, other.personalWalletId, 'Secreto', 'Ajena'));
+
+    // Una categoría todavía SIN subcategorías ("pasajes de bus" → Transporte).
+    const transporte = await api()
+      .post('/categories')
+      .set(auth())
+      .send({ name: 'Transporte', walletId })
+      .expect(201);
+    transporteId = transporte.body.id;
   });
 
   beforeEach(() => {
@@ -104,6 +126,7 @@ describe('Añadir con IA (e2e)', () => {
       type: 'EXPENSE',
       amount: 15000,
       date: '2026-12-07',
+      categoryId: comidaId,
       subcategoryId: superId,
       description: 'Súper',
     });
@@ -113,16 +136,20 @@ describe('Añadir con IA (e2e)', () => {
     await draft('gasté 15 lucas en el súper ayer').expect(201);
 
     expect(lastInput.text).toBe('gasté 15 lucas en el súper ayer');
+    // Quién escribe: "me pagaron" → la subcategoría con su nombre.
+    expect(lastInput.userName).toBe('Marco');
     expect(lastInput.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(lastInput.options).toEqual(
       expect.arrayContaining([
         {
           subcategoryId: superId,
+          categoryId: comidaId,
           category: 'Comida',
           subcategory: 'Supermercado',
         },
         {
           subcategoryId: sueldoId,
+          categoryId: ingresosId,
           category: 'Ingresos',
           subcategory: 'Sueldo',
         },
@@ -130,12 +157,31 @@ describe('Añadir con IA (e2e)', () => {
     );
     const offered = lastInput.options.map((o) => o.subcategoryId);
     expect(offered).not.toContain(otherWalletSubId);
+
+    // Todas las categorías de la wallet, también las que no tienen subcategorías.
+    expect(lastInput.categories).toEqual(
+      expect.arrayContaining([
+        { categoryId: comidaId, name: 'Comida' },
+        { categoryId: transporteId, name: 'Transporte' },
+      ]),
+    );
+    expect(lastInput.categories.map((c) => c.categoryId)).not.toContain(
+      otherWalletCatId,
+    );
+  });
+
+  it('si ninguna subcategoría calza, propone la categoría (la subcategoría la elige el usuario)', async () => {
+    respond({ categoryId: transporteId, subcategoryId: null });
+    const res = await draft('pasajes de bus 10 lucas').expect(201);
+    expect(res.body.categoryId).toBe(transporteId);
+    expect(res.body.subcategoryId).toBeNull();
   });
 
   it('si el modelo elige una subcategoría ajena, se descarta', async () => {
-    respond({ subcategoryId: otherWalletSubId });
+    respond({ subcategoryId: otherWalletSubId, categoryId: otherWalletCatId });
     const res = await draft('algo').expect(201);
     expect(res.body.subcategoryId).toBeNull();
+    expect(res.body.categoryId).toBeNull();
   });
 
   it('no crea ninguna transacción: solo propone', async () => {

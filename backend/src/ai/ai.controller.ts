@@ -12,9 +12,10 @@ export class AiController {
   /** Frase → borrador de transacción. No guarda nada (Paso 92). */
   @Post('transaction-draft')
   transactionDraft(
-    @CurrentUser('id') userId: string,
+    @CurrentUser('id') id: string,
+    @CurrentUser('name') name: string | null,
     @Body() dto: TransactionDraftDto,
   ) {
-    return this.aiService.transactionDraft(userId, dto);
+    return this.aiService.transactionDraft({ id, name }, dto);
   }
 }
