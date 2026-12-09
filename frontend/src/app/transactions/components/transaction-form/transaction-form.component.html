@@ -1,6 +1,12 @@
 <h1 mat-dialog-title>{{ dialogTitle }}</h1>
 
 <div mat-dialog-content>
+  @if (data.preset?.fromAi) {
+    <p class="ai-hint" role="status">
+      <mat-icon>auto_awesome</mat-icon>
+      Completado con IA: revisa antes de guardar.
+    </p>
+  }
   <form [formGroup]="transactionForm" class="transaction-form">
     <!-- Fila 1: Monto y Tipo -->
     <div class="form-row">

@@ -35,8 +35,23 @@ export interface TransactionFormData {
   walletId: string;
   /** Presente = editar esa transacción. */
   transaction?: Transaction;
-  /** Al crear: valores ya puestos (ej. "Registrar pago" desde una deuda). */
-  preset?: { categoryId: string; subcategoryId: string; amount?: number | null };
+  /**
+   * Al crear: valores ya puestos. "Registrar pago" (Paso 78) trae categoría,
+   * subcategoría y monto; "Añadir con IA" (Paso 93) trae el borrador completo
+   * y `fromAi`, que muestra el aviso de revisar antes de guardar.
+   */
+  preset?: TransactionPreset;
+}
+
+export interface TransactionPreset {
+  categoryId?: string | null;
+  subcategoryId?: string | null;
+  amount?: number | null;
+  type?: 'EXPENSE' | 'INCOME';
+  /** 'YYYY-MM-DD' */
+  date?: string;
+  description?: string;
+  fromAi?: boolean;
 }
 import { NotificationService } from '../../../core/services/notification.service';
 
@@ -97,6 +112,7 @@ export class TransactionFormComponent implements OnInit {
 
   get dialogTitle(): string {
     if (this.isEditMode) return 'Editar transacción';
+    if (this.data.preset?.fromAi) return 'Nueva transacción';
     return this.data.preset ? 'Registrar pago' : 'Nueva transacción';
   }
 
@@ -105,12 +121,19 @@ export class TransactionFormComponent implements OnInit {
     this.loadCategories();
     this.loadDebts();
 
-    // Abierto desde "Registrar pago" de una deuda: llega con categoría,
-    // subcategoría y monto ya puestos.
+    // Abierto desde "Registrar pago" o "Añadir con IA": llega con valores ya
+    // puestos. La subcategoría se elige cuando carguen las de su categoría.
     if (!this.isEditMode && this.data.preset) {
-      const { categoryId, subcategoryId, amount } = this.data.preset;
-      this.transactionForm.patchValue({ categoryId, amount: amount ?? null });
-      this.pendingSubcategoryId = subcategoryId;
+      const { categoryId, subcategoryId, amount, type, date, description } =
+        this.data.preset;
+      this.transactionForm.patchValue({
+        categoryId: categoryId ?? null,
+        amount: amount ?? null,
+        ...(type && { type }),
+        ...(description && { description }),
+        ...(date && { date: isoToLocalDate(date) }),
+      });
+      this.pendingSubcategoryId = subcategoryId ?? null;
     }
 
     // 2. Si estamos en modo edición, procedemos a rellenar el formulario.
