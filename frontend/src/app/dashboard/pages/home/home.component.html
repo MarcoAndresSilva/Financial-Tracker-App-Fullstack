@@ -51,75 +51,64 @@
       <span class="section-caption">Cómo vas con el gasto del mes</span>
     </div>
 
-    <mat-card
-      *ngIf="spendingMood"
-      class="mood-card"
-      appearance="outlined"
-      [style.--mood-color]="spendingMood.color"
-      [class.mood-card--over]="isOverspent"
-    >
-      <!-- Panel de estado -->
-      <div class="mood-state">
-        <div
-          class="mood-ring"
-          role="progressbar"
-          [attr.aria-valuenow]="monthlySummary?.percentageSpent ?? null"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          [attr.aria-label]="'Gasto del mes: ' + spendingMood.label"
-        >
-          <svg viewBox="0 0 100 100" class="mood-ring__svg" aria-hidden="true">
-            <circle
-              class="mood-ring__track"
-              cx="50"
-              cy="50"
-              r="44"
-              pathLength="100"
-            ></circle>
-            <circle
-              *ngIf="monthlySummary?.percentageSpent !== null"
-              class="mood-ring__arc"
-              cx="50"
-              cy="50"
-              r="44"
-              pathLength="100"
-              [style.stroke-dashoffset]="100 - moodRingPct"
-            ></circle>
-          </svg>
-          <mat-icon class="mood-ring__icon">{{ spendingMood.icon }}</mat-icon>
-        </div>
+    <!-- Tarjeta del mes (Paso 94): "Te quedan" + carita + barra + calugas -->
+    <app-home-month-card
+      *ngIf="monthlySummary"
+      [summary]="monthlySummary"
+      [period]="activePeriod"
+    ></app-home-month-card>
 
-        <div class="mood-state__meta">
-          <span
-            *ngIf="monthlySummary?.percentageSpent !== null"
-            class="mood-pct"
-          >
-            {{ monthlySummary?.percentageSpent | number : "1.0-0" }}%
-          </span>
-          <span class="mood-label">{{ spendingMood.label }}</span>
-        </div>
+    <!-- Últimos movimientos (Paso 94): justo después de "¿cuánto me queda?" -->
+    <div class="recent-block">
+      <div class="section-heading">
+        <h2>Últimos movimientos</h2>
+        <span class="section-caption">Lo más reciente de {{ periodLabel }}</span>
       </div>
 
-      <!-- Panel de info -->
-      <div class="mood-info">
-        <p class="mood-message">{{ spendingMood.message }}</p>
-        <p
-          *ngIf="monthlySummary?.percentageSpent !== null"
-          class="mood-amounts"
-        >
-          <strong>{{
-            monthlySummary?.totalExpense
-              | currency : "CLP" : "symbol-narrow" : "1.0-0"
-          }}</strong>
-          gastados de
-          <strong>{{
-            monthlySummary?.totalIncome
-              | currency : "CLP" : "symbol-narrow" : "1.0-0"
-          }}</strong>
-          en {{ periodLabel }}
-        </p>
-      </div>
-    </mat-card>
+      <mat-card class="recent-card" appearance="outlined">
+        <mat-card-content class="recent-list">
+          <ng-container *ngIf="recentTransactions.length; else noRecent">
+            <div class="recent-row" *ngFor="let tx of recentTransactions">
+              <span
+                class="recent-row__badge"
+                [class.recent-row__badge--income]="tx.type === 'INCOME'"
+                [class.recent-row__badge--expense]="tx.type === 'EXPENSE'"
+              >
+                <mat-icon>{{
+                  tx.type === "INCOME" ? "arrow_upward" : "arrow_downward"
+                }}</mat-icon>
+              </span>
+              <div class="recent-row__body">
+                <span class="recent-row__desc">{{ tx.description }}</span>
+                <span class="recent-row__meta">
+                  {{ tx.date | date : "dd MMM" : "UTC" }} ·
+                  {{ tx.subcategory.category.name }}
+                </span>
+              </div>
+              <span
+                class="recent-row__amount"
+                [class.recent-row__amount--income]="tx.type === 'INCOME'"
+                [class.recent-row__amount--expense]="tx.type === 'EXPENSE'"
+              >
+                {{ tx.type === "INCOME" ? "+" : "−"
+                }}{{
+                  tx.amount | currency : "CLP" : "symbol-narrow" : "1.0-0"
+                }}
+              </span>
+            </div>
+          </ng-container>
+          <ng-template #noRecent>
+            <p class="recent-empty">Sin movimientos en {{ periodLabel }}.</p>
+          </ng-template>
+        </mat-card-content>
+        <mat-card-actions class="recent-actions">
+          <a mat-button color="primary" routerLink="/dashboard/transactions">
+            Ver todas las transacciones
+            <mat-icon iconPositionEnd>chevron_right</mat-icon>
+          </a>
+        </mat-card-actions>
+      </mat-card>
+    </div>
 
     <!-- Presupuesto del mes (Paso 84): solo lo que necesita atención -->
     <app-home-budget-card
@@ -129,29 +118,15 @@
     ></app-home-budget-card>
   </section>
 
-  <!-- ======================= RESUMEN (mes / histórico) ======================= -->
+  <!-- ======================= HISTÓRICO (Paso 94) ======================= -->
+  <!-- El mes ya está en la tarjeta de arriba: esta sección es solo el total desde el inicio. -->
   <section class="dashboard-section">
-    <div class="section-heading summary-heading">
-      <div class="section-heading__title">
-        <h2>Resumen</h2>
-        <span class="section-caption">{{ summaryCaption }}</span>
-      </div>
-      <mat-button-toggle-group
-        class="summary-toggle"
-        [value]="summaryView"
-        (change)="summaryView = $event.value"
-        hideSingleSelectionIndicator
-        aria-label="Periodo del resumen"
-      >
-        <mat-button-toggle value="mes">Del mes</mat-button-toggle>
-        <mat-button-toggle value="historico">Histórico</mat-button-toggle>
-      </mat-button-toggle-group>
+    <div class="section-heading">
+      <h2>Histórico</h2>
+      <span class="section-caption">Desde que empezaste a usar esta cartera</span>
     </div>
 
-    <div
-      *ngIf="summaryView === 'historico' && showInvestmentTip"
-      class="investment-tip"
-    >
+    <div *ngIf="showInvestmentTip" class="investment-tip">
       <mat-icon>lightbulb</mat-icon>
       <span>
         Tienes
@@ -161,7 +136,7 @@
       </span>
     </div>
 
-    <div *ngIf="activeSummary as s; else loadingSummary" class="summary-cards">
+    <div *ngIf="historicSummary as s; else loadingSummary" class="summary-cards">
       <mat-card class="summary-card income" appearance="outlined">
         <mat-card-content>
           <div class="summary-icon income-icon">
@@ -209,105 +184,48 @@
     </ng-template>
   </section>
 
-  <!-- ============= AHORRO + ÚLTIMOS MOVIMIENTOS (2 columnas en desktop) ============= -->
-  <section class="dashboard-section">
-    <div class="home-split">
-      <!-- Ahorro / remanente -->
-      <div class="home-split__col" *ngIf="savings as sv">
-        <div class="section-heading">
-          <h2>Ahorro</h2>
-          <span class="section-caption">
-            Tu saldo ahorrado — aparte de los ingresos y gastos del mes
-          </span>
-        </div>
-
-        <mat-card class="savings-card home-split__card" appearance="outlined">
-          <mat-card-content>
-            <div class="savings-row">
-              <span class="savings-label"
-                >Remanente al iniciar {{ periodLabel }}</span
-              >
-              <span class="savings-value">{{
-                sv.remanenteEntrante
-                  | currency : "CLP" : "symbol-narrow" : "1.0-0"
-              }}</span>
-            </div>
-            <div class="savings-row">
-              <span class="savings-label">Ahorro de {{ periodLabel }}</span>
-              <span
-                class="savings-value"
-                [class.positive]="sv.ahorroDelMes >= 0"
-                [class.negative]="sv.ahorroDelMes < 0"
-              >
-                {{ sv.ahorroDelMes >= 0 ? "+" : ""
-                }}{{
-                  sv.ahorroDelMes | currency : "CLP" : "symbol-narrow" : "1.0-0"
-                }}
-              </span>
-            </div>
-            <mat-divider></mat-divider>
-            <div class="savings-row savings-row--total">
-              <span class="savings-label">Saldo acumulado</span>
-              <span class="savings-value">{{
-                sv.saldoAcumulado | currency : "CLP" : "symbol-narrow" : "1.0-0"
-              }}</span>
-            </div>
-          </mat-card-content>
-        </mat-card>
+  <!-- ======================= AHORRO ======================= -->
+  <section class="dashboard-section" *ngIf="savings as sv">
+      <div class="section-heading">
+        <h2>Ahorro</h2>
+        <span class="section-caption">
+          Tu saldo ahorrado — aparte de los ingresos y gastos del mes
+        </span>
       </div>
 
-      <!-- Últimos movimientos del mes -->
-      <div class="home-split__col">
-        <div class="section-heading">
-          <h2>Últimos movimientos</h2>
-          <span class="section-caption">Lo más reciente de {{ periodLabel }}</span>
-        </div>
-
-        <mat-card class="recent-card home-split__card" appearance="outlined">
-          <mat-card-content class="recent-list">
-            <ng-container *ngIf="recentTransactions.length; else noRecent">
-              <div class="recent-row" *ngFor="let tx of recentTransactions">
-                <span
-                  class="recent-row__badge"
-                  [class.recent-row__badge--income]="tx.type === 'INCOME'"
-                  [class.recent-row__badge--expense]="tx.type === 'EXPENSE'"
-                >
-                  <mat-icon>{{
-                    tx.type === "INCOME" ? "arrow_upward" : "arrow_downward"
-                  }}</mat-icon>
-                </span>
-                <div class="recent-row__body">
-                  <span class="recent-row__desc">{{ tx.description }}</span>
-                  <span class="recent-row__meta">
-                    {{ tx.date | date : "dd MMM" : "UTC" }} ·
-                    {{ tx.subcategory.category.name }}
-                  </span>
-                </div>
-                <span
-                  class="recent-row__amount"
-                  [class.recent-row__amount--income]="tx.type === 'INCOME'"
-                  [class.recent-row__amount--expense]="tx.type === 'EXPENSE'"
-                >
-                  {{ tx.type === "INCOME" ? "+" : "−"
-                  }}{{
-                    tx.amount | currency : "CLP" : "symbol-narrow" : "1.0-0"
-                  }}
-                </span>
-              </div>
-            </ng-container>
-            <ng-template #noRecent>
-              <p class="recent-empty">Sin movimientos en {{ periodLabel }}.</p>
-            </ng-template>
-          </mat-card-content>
-          <mat-card-actions class="recent-actions">
-            <a mat-button color="primary" routerLink="/dashboard/transactions">
-              Ver todas las transacciones
-              <mat-icon iconPositionEnd>chevron_right</mat-icon>
-            </a>
-          </mat-card-actions>
-        </mat-card>
-      </div>
-    </div>
+      <mat-card class="savings-card" appearance="outlined">
+        <mat-card-content>
+          <div class="savings-row">
+            <span class="savings-label"
+              >Remanente al iniciar {{ periodLabel }}</span
+            >
+            <span class="savings-value">{{
+              sv.remanenteEntrante
+                | currency : "CLP" : "symbol-narrow" : "1.0-0"
+            }}</span>
+          </div>
+          <div class="savings-row">
+            <span class="savings-label">Ahorro de {{ periodLabel }}</span>
+            <span
+              class="savings-value"
+              [class.positive]="sv.ahorroDelMes >= 0"
+              [class.negative]="sv.ahorroDelMes < 0"
+            >
+              {{ sv.ahorroDelMes >= 0 ? "+" : ""
+              }}{{
+                sv.ahorroDelMes | currency : "CLP" : "symbol-narrow" : "1.0-0"
+              }}
+            </span>
+          </div>
+          <mat-divider></mat-divider>
+          <div class="savings-row savings-row--total">
+            <span class="savings-label">Saldo acumulado</span>
+            <span class="savings-value">{{
+              sv.saldoAcumulado | currency : "CLP" : "symbol-narrow" : "1.0-0"
+            }}</span>
+          </div>
+        </mat-card-content>
+      </mat-card>
   </section>
 
   <div class="category-breakdown-grid">

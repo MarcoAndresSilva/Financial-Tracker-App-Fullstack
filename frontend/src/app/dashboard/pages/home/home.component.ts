@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { Subject, combineLatest, takeUntil } from 'rxjs';
 import { TransactionFormComponent } from '../../../transactions/components/transaction-form/transaction-form.component';
 import { AiTransactionFlowService } from '../../../ai/services/ai-transaction-flow.service';
+import { HomeMonthCardComponent } from '../../components/home-month-card/home-month-card.component';
 import { TransactionService } from '../../../transactions/services/transaction.service';
 import { Transaction } from '../../../transactions/services/transaction.types';
 import {
@@ -51,62 +52,6 @@ const INVESTMENT_TIP_THRESHOLD = 500_000;
 // Paleta de estado fija (nunca sigue el tema ni el modo claro/oscuro: los
 // cuatro tonos superan 3:1 en ambas superficies) — ver dataviz skill. Única
 // excepción a la regla "todos los colores viven en _tokens.scss".
-const STATUS_COLORS = {
-  good: '#0ca30c',
-  warning: '#fab219',
-  serious: '#ec835a',
-  critical: '#d03b3b',
-  neutral: '#898781',
-} as const;
-
-export interface SpendingMood {
-  icon: string;
-  color: string;
-  label: string;
-  message: string;
-}
-
-function buildSpendingMood(percentage: number | null): SpendingMood {
-  if (percentage === null) {
-    return {
-      icon: 'sentiment_neutral',
-      color: STATUS_COLORS.neutral,
-      label: 'Sin datos',
-      message: 'Registra tus ingresos del mes para activar esta alerta.',
-    };
-  }
-  if (percentage < 50) {
-    return {
-      icon: 'sentiment_very_satisfied',
-      color: STATUS_COLORS.good,
-      label: 'Vas tranquilo',
-      message: 'Vas tranquilo, todavía te queda bastante margen este mes.',
-    };
-  }
-  if (percentage < 80) {
-    return {
-      icon: 'sentiment_satisfied',
-      color: STATUS_COLORS.warning,
-      label: 'Atención',
-      message: 'Vas bien, pero empieza a prestar atención al resto del mes.',
-    };
-  }
-  if (percentage <= 100) {
-    return {
-      icon: 'sentiment_dissatisfied',
-      color: STATUS_COLORS.serious,
-      label: 'Cuidado',
-      message: 'Cuidado, estás cerca de gastar todo lo que entró este mes.',
-    };
-  }
-  return {
-    icon: 'sentiment_very_dissatisfied',
-    color: STATUS_COLORS.critical,
-    label: 'Te pasaste',
-    message: 'Te pasaste de lo que ganaste este mes.',
-  };
-}
-
 @Component({
   selector: 'app-home',
   standalone: true,
@@ -117,6 +62,7 @@ function buildSpendingMood(percentage: number | null): SpendingMood {
     CategoryBarsComponent,
     MonthSelectorComponent,
     HomeBudgetCardComponent,
+    HomeMonthCardComponent,
   ],
   templateUrl: './home.component.html',
   styleUrls: ['./home.component.scss'],
@@ -138,7 +84,6 @@ export class HomeComponent implements OnInit {
   activePeriod: Period = this.periodContext.getPeriod();
   summary?: WalletSummary;
   monthlySummary?: MonthlySummary;
-  monthlyBalance = 0;
   savings?: SavingsSummary;
   recentTransactions: Transaction[] = [];
   // Plan del presupuesto del mes (Paso 84). Null mientras carga o si falla:
@@ -149,8 +94,6 @@ export class HomeComponent implements OnInit {
   // Lente del bloque "Resumen": el mes en curso o todo el histórico de la wallet.
   // Antes eran dos filas de cards idénticas una debajo de otra — al empezar
   // mostraban los mismos números y se veía repetido.
-  summaryView: 'mes' | 'historico' = 'mes';
-  spendingMood?: SpendingMood;
   showInvestmentTip = false;
   expenseCategoryBars: CategoryBar[] = [];
   incomeCategoryBars: CategoryBar[] = [];
@@ -168,34 +111,9 @@ export class HomeComponent implements OnInit {
     return this.periodLabel.toLowerCase();
   }
 
-  // Arco del anillo de gasto: el % real puede pasar de 100, pero el arco se llena al tope.
-  get moodRingPct(): number {
-    const p = this.monthlySummary?.percentageSpent ?? 0;
-    return Math.max(0, Math.min(p, 100));
-  }
-
-  get isOverspent(): boolean {
-    return (this.monthlySummary?.percentageSpent ?? 0) > 100;
-  }
-
-  get summaryCaption(): string {
-    return this.summaryView === 'mes'
-      ? `Movimiento de ${this.periodLabel} ${this.activePeriod.year}`
-      : 'Desde que empezaste a usar esta cartera';
-  }
-
-  // La terna Ingresos/Gastos/Balance según el lente activo. `null` mientras
-  // la llamada correspondiente todavía no responde.
-  get activeSummary(): { income: number; expense: number; balance: number } | null {
-    if (this.summaryView === 'mes') {
-      return this.monthlySummary
-        ? {
-            income: this.monthlySummary.totalIncome,
-            expense: this.monthlySummary.totalExpense,
-            balance: this.monthlyBalance,
-          }
-        : null;
-    }
+  // Ingresos/Gastos/Balance desde el inicio de la cartera (Paso 94: el del mes
+  // vive en la tarjeta de la carita). `null` mientras la llamada no responde.
+  get historicSummary(): { income: number; expense: number; balance: number } | null {
     return this.summary
       ? {
           income: this.summary.totalIncome,
@@ -266,8 +184,6 @@ export class HomeComponent implements OnInit {
       .getMonthlySummary(wallet.id, period)
       .subscribe((data) => {
         this.monthlySummary = data;
-        this.monthlyBalance = data.totalIncome - data.totalExpense;
-        this.spendingMood = buildSpendingMood(data.percentageSpent);
       });
 
     this.dashboardService
