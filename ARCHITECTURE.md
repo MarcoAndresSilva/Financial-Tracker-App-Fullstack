@@ -1234,3 +1234,27 @@ Durante la creación del decorador `@CurrentUser`, nos encontramos con un error 
     - Un ejemplo tocado llena la caja. "Pasajes de bus en transporte, 10 lucas", con Transporte sin "Pasajes", abre el formulario con Transporte elegido, la subcategoría vacía y $10.000. Al cancelar y volver a abrir, la caja está vacía (falló mientras el flujo recordaba la frase).
     - Desde Transacciones, con un 503: se muestra el mensaje, no se abre el formulario y la frase sigue en el diálogo.
   - Revisión visual en escritorio (1280 px) y celular (375 px) del Home y del diálogo.
+
+### Paso 94: La tarjeta del mes responde "¿cuánto me queda?" — un número protagonista, la carita, una barra y las calugas
+
+- **Problema:** la tarjeta de la carita decía "$1.437.559 gastados de $2.312.000 en Diciembre", pero **no decía cuánto quedaba**, que es la pregunta que se hace al abrir la app. Ese número estaba más abajo, en "Resumen", con el nombre "Balance" y detrás de un toggle "Del mes / Histórico". Una primera versión puso Ingresos, Gastos y "Te quedan" en una fila de texto junto a la carita: la información era correcta, pero se leía como una tabla, sin jerarquía ni nada que llamara la atención.
+- **Referencia — cómo lo resuelven las apps de finanzas personales:** un solo número protagonista que responde cuánto se puede gastar (*safe to spend*), visible apenas se abre la app; ese número repartido por día hasta el próximo ingreso; y barras de progreso para ver a mitad de mes dónde se va. La tarjeta adopta esas tres ideas con los datos que FinTrack ya tiene.
+- **Diseño:**
+  - **"Te quedan $X" grande** (2,6 rem, peso 800) arriba a la izquierda, en el color del estado del mes (verde, ámbar, naranjo o rojo). Es lo primero que se ve.
+  - **La carita**, compacta, a la derecha, como sello de estado (anillo, % y etiqueta). Se mantiene porque es la identidad del Home, pero ya no ocupa media tarjeta.
+  - **"Puedes gastar ~$X al día hasta fin de mes":** lo que queda dividido por los días que faltan, contando hoy.
+  - **Una barra** de lo gastado sobre lo ingresado ("39% de tus ingresos"). Es la misma información que el anillo, pero en horizontal se lee junto a los números.
+  - **Calugas de Ingresos y Gastos** con el ícono de color del Histórico. Son **links a Transacciones** (que muestra el mismo mes): el número sirve para entrar a ver el detalle, no solo de decoración.
+  - **El mensaje** al final ("Vas tranquilo, todavía te queda bastante margen este mes.").
+  - Un degradado suave del color del estado arriba de la tarjeta, sin teñirla entera.
+- **Variantes:** en un **mes pasado** dice **"Te quedó"** y no muestra el diario (ya no hay días por delante). Si los gastos superan los ingresos dice **"Te pasaste por $X"** en rojo, con el monto en positivo (un "-$200.000" obliga a interpretar el signo), y tampoco muestra el diario.
+- **El diario como función pura (`shared/utils/daily-allowance.ts`):** `periodTense(period, today)` dice si el mes mostrado ya pasó, es el actual o está por venir. `dailyAllowance(left, period, today)` devuelve null fuera del mes actual o si no queda nada, y si no, lo que queda ÷ los días restantes **redondeado hacia abajo**: un "puedes gastar" nunca debe pasarse, ni por un peso. Ejemplo: el 12 de noviembre quedan 19 días, así que $500.000 → $26.315.
+- **Componente propio — `HomeMonthCardComponent` (`dashboard/components/home-month-card/`):** recibe el resumen del mes y el período, y calcula la carita, lo que queda, la etiqueta y el diario. Al agregar el diseño dentro del Home, el CSS del componente superó el **límite duro de 8 kB** que el build de producción tiene por componente, y el build falló. *Descartado:* subir el límite. La alarma era útil, porque el Home estaba juntando demasiado. Se siguió el mismo camino que la card del presupuesto (Paso 84): un componente de presentación con sus propios estilos. Con eso, el CSS del Home también quedó bajo la advertencia de 6 kB que venía de antes. La lógica de la carita (`buildSpendingMood` y sus colores) se movió del Home al componente nuevo.
+- **"Resumen" pasa a ser "Histórico":** su vista "Del mes" repetía lo que ahora muestra la tarjeta, así que se quitó el toggle. La sección queda solo con el total desde que se empezó a usar la cartera (Ingresos, Gastos y Balance), junto al aviso de inversión. Se eliminaron `summaryView`, `summaryCaption`, `activeSummary`, `spendingMood`, `monthlyBalance` y sus estilos. El histórico se lee con `historicSummary`.
+- **Celular:** el número grande baja a 2,1 rem y la carita a 60 px. En las calugas, el ícono va **arriba** del texto: al lado, los montos de 7 dígitos se cortaban ("$2.500.…"). Así cabe el peor caso probado, montos de 8 dígitos en 360 px.
+- **Tests (`e2e/home.spec.ts`, 4, con el reloj fijo; escritos antes y fallaron):**
+  - Con $2.000.000 de ingresos y $1.500.000 de gastos el 12 de noviembre: "Te quedan" muestra $500.000, el 75%, "Puedes gastar ~$26.315 al día", la barra con `aria-valuenow` 75, y las calugas con los montos. La caluga de Gastos lleva a Transacciones.
+  - La sección se llama "Histórico" y no existe el toggle "Del mes".
+  - Gastos mayores que ingresos: "Te pasaste por $200.000", sin diario.
+  - Un mes pasado: "Te quedó $500.000", sin diario.
+- **Revisión visual** en escritorio (1280 px) y celular (375 y 360 px): vas tranquilo, atención, cuidado y te pasaste.
