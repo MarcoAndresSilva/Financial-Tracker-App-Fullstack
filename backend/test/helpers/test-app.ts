@@ -32,6 +32,8 @@ const defaultExtract = (input: ExtractInput): Promise<RawDraft> =>
     categoryId: input.options[0]?.categoryId ?? null,
     subcategoryId: input.options[0]?.subcategoryId ?? null,
     description: 'Borrador de prueba',
+    newCategory: null,
+    newSubcategory: null,
   });
 
 export async function createTestApp(

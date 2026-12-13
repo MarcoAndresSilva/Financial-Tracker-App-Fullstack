@@ -45,6 +45,8 @@ describe('Añadir con IA (e2e)', () => {
         categoryId: comidaId,
         subcategoryId: superId,
         description: 'Súper',
+        newCategory: null,
+        newSubcategory: null,
         ...override,
       });
   };
@@ -129,6 +131,7 @@ describe('Añadir con IA (e2e)', () => {
       categoryId: comidaId,
       subcategoryId: superId,
       description: 'Súper',
+      suggestion: null,
     });
   });
 
@@ -175,6 +178,30 @@ describe('Añadir con IA (e2e)', () => {
     const res = await draft('pasajes de bus 10 lucas').expect(201);
     expect(res.body.categoryId).toBe(transporteId);
     expect(res.body.subcategoryId).toBeNull();
+  });
+
+  it('si nada calza, propone qué crear… pero no crea nada (Paso 95)', async () => {
+    respond({
+      categoryId: null,
+      subcategoryId: null,
+      newCategory: 'Vicios',
+      newSubcategory: 'Cigarros',
+    });
+    const res = await draft('15 lucas en cigarros').expect(201);
+    expect(res.body.suggestion).toEqual({
+      categoryId: null,
+      category: 'Vicios',
+      subcategory: 'Cigarros',
+    });
+
+    // Crear es decisión del usuario: el endpoint solo propone.
+    const categories = await api()
+      .get('/categories')
+      .query({ walletId })
+      .set(auth())
+      .expect(200);
+    const names = (categories.body as { name: string }[]).map((c) => c.name);
+    expect(names).not.toContain('Vicios');
   });
 
   it('si el modelo elige una subcategoría ajena, se descarta', async () => {
