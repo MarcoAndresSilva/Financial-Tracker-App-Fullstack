@@ -65,6 +65,19 @@ export const RawDraftSchema = z.object({
     .describe(
       'Descripción corta (2 a 5 palabras) para la transacción, en español.',
     ),
+  // Paso 95: cuando nada calza, el modelo PROPONE un nombre; no crea nada.
+  newCategory: z
+    .string()
+    .nullable()
+    .describe(
+      'Solo si NINGUNA categoría de la lista tiene relación: nombre corto (1 o 2 palabras) para una categoría nueva, por ejemplo "Vicios" o "Mascotas". Si la propones, propón también newSubcategory. null si elegiste una categoría.',
+    ),
+  newSubcategory: z
+    .string()
+    .nullable()
+    .describe(
+      'Solo si ninguna subcategoría calza: nombre corto (1 o 2 palabras) para una subcategoría nueva dentro de la categoría elegida o de la nueva, por ejemplo "Cigarros" o "Pasajes". null si elegiste una subcategoría.',
+    ),
 });
 export type RawDraft = z.infer<typeof RawDraftSchema>;
 
@@ -78,7 +91,24 @@ export interface TransactionDraft {
   categoryId: string | null;
   subcategoryId: string | null;
   description: string;
+  /** Qué crear si nada calza (Paso 95). null si no hay nada que proponer. */
+  suggestion: CategorySuggestion | null;
 }
+
+/**
+ * Una categoría y/o subcategoría que el usuario puede crear con un clic
+ * (Paso 95). Con `categoryId`, la categoría ya existe y solo falta la
+ * subcategoría ("Crear 'Pasajes' en Transporte"); sin él, se crean las dos
+ * ("Crear 'Vicios → Cigarros'").
+ */
+export interface CategorySuggestion {
+  categoryId: string | null;
+  category: string;
+  subcategory: string;
+}
+
+/** Largo máximo del nombre de una categoría o subcategoría propuesta. */
+export const MAX_SUGGESTED_NAME_LENGTH = 40;
 
 /** Largo máximo de la descripción (el mismo que acepta el formulario). */
 export const MAX_DESCRIPTION_LENGTH = 100;
@@ -123,6 +153,8 @@ Hoy es ${today}. Resuelve las fechas relativas ("ayer", "el lunes", "el 5") cont
 Montos en pesos chilenos, sin decimales: "lucas" son miles ("15 lucas" = 15000), "palos" son millones ("2 palos" = 2000000) y "15k" = 15000. Si la frase no dice el monto, usa null.
 
 Clasifica el movimiento con estas categorías de la wallet (id: nombre) y sus subcategorías (id: nombre). Razona por el significado, no por palabras exactas: "pasajes de bus" o "uber" son Transporte; "el súper" o "la feria", Comida. Elige la categoría que mejor calce aunque ninguna de sus subcategorías calce, y en ese caso deja la subcategoría en null. Usa exactamente estos ids; nunca inventes uno.
+
+Si ninguna subcategoría calza, propón en newSubcategory un nombre corto para crearla ("Pasajes" dentro de Transporte). Si además ninguna categoría tiene relación, deja categoryId en null y propón en newCategory un nombre corto y general para crearla ("Vicios" para "cigarros") y, SIEMPRE junto con ella, una subcategoría en newSubcategory ("Cigarros"): una transacción necesita las dos. No se crea nada solo: el usuario decide con un clic. Si elegiste una subcategoría de la lista, deja ambos en null.
 ${list}`;
 }
 
@@ -139,16 +171,31 @@ export function sanitizeDraft(
     today: string;
   },
 ): TransactionDraft {
-  const option = context.options.find(
-    (o) => o.subcategoryId === raw.subcategoryId,
-  );
+  const { categories, options } = context;
+  const newCategory = cleanName(raw.newCategory);
+  const newSubcategory = cleanName(raw.newSubcategory);
+
   // Si la subcategoría es válida, manda SU categoría; si no, se acepta la
-  // categoría solo si es de esta wallet.
-  const categoryId =
-    option?.categoryId ??
-    context.categories.find((c) => c.categoryId === raw.categoryId)
-      ?.categoryId ??
-    null;
+  // categoría solo si es de esta wallet. Y si el modelo "propone" una
+  // categoría que ya existe, se usa la existente: nunca dos "Transporte".
+  let option = options.find((o) => o.subcategoryId === raw.subcategoryId);
+  const category =
+    categories.find((c) => c.categoryId === option?.categoryId) ??
+    categories.find((c) => c.categoryId === raw.categoryId) ??
+    (newCategory
+      ? categories.find((c) => sameName(c.name, newCategory))
+      : undefined);
+
+  // Lo mismo con una "subcategoría nueva" que ya existe en esa categoría.
+  if (!option && category && newSubcategory) {
+    option = options.find(
+      (o) =>
+        o.categoryId === category.categoryId &&
+        sameName(o.subcategory, newSubcategory),
+    );
+  }
+
+  const suggestion = suggest({ option, category, newCategory, newSubcategory });
 
   const amount =
     raw.amount !== null && Number.isFinite(raw.amount) && raw.amount > 0
@@ -164,16 +211,63 @@ export function sanitizeDraft(
   const description =
     raw.description.trim().slice(0, MAX_DESCRIPTION_LENGTH) ||
     option?.subcategory ||
+    suggestion?.subcategory ||
     '';
 
   return {
     type: raw.type,
     amount,
     date,
-    categoryId,
+    categoryId: category?.categoryId ?? null,
     subcategoryId: option?.subcategoryId ?? null,
     description,
+    suggestion,
   };
+}
+
+/**
+ * Qué ofrecer crear (Paso 95). Nada si ya hay subcategoría; si no, hace falta
+ * siempre el nombre de la subcategoría (una transacción la necesita) y una
+ * categoría: la elegida o una nueva con nombre.
+ */
+function suggest(input: {
+  option: CategoryOption | undefined;
+  category: CategoryChoice | undefined;
+  newCategory: string | null;
+  newSubcategory: string | null;
+}): CategorySuggestion | null {
+  const { option, category, newCategory, newSubcategory } = input;
+  if (option || !newSubcategory) return null;
+  if (category) {
+    return {
+      categoryId: category.categoryId,
+      category: category.name,
+      subcategory: newSubcategory,
+    };
+  }
+  if (!newCategory) return null;
+  return {
+    categoryId: null,
+    category: newCategory,
+    subcategory: newSubcategory,
+  };
+}
+
+/** "  vicios " → "Vicios"; vacío → null; recortado al largo máximo. */
+function cleanName(value: string | null): string | null {
+  const trimmed = value?.trim().slice(0, MAX_SUGGESTED_NAME_LENGTH) ?? '';
+  return trimmed ? trimmed[0].toUpperCase() + trimmed.slice(1) : null;
+}
+
+/** "Supermércado" y "supermercado" son el mismo nombre. */
+function sameName(a: string, b: string): boolean {
+  const plain = (v: string) =>
+    v
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase();
+  return plain(a) === plain(b);
 }
 
 /** 'YYYY-MM-DD' de un día que existe (descarta "2026-02-30"). */

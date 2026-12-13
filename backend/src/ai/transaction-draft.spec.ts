@@ -3,6 +3,7 @@ import {
   CategoryChoice,
   CategoryOption,
   MAX_DESCRIPTION_LENGTH,
+  MAX_SUGGESTED_NAME_LENGTH,
   RawDraft,
   sanitizeDraft,
 } from './transaction-draft';
@@ -40,6 +41,8 @@ const raw = (override: Partial<RawDraft> = {}): RawDraft => ({
   categoryId: 'cat-comida',
   subcategoryId: SUPER,
   description: 'Súper',
+  newCategory: null,
+  newSubcategory: null,
   ...override,
 });
 
@@ -53,6 +56,7 @@ describe('sanitizeDraft — no se confía ciegamente en el modelo', () => {
       categoryId: 'cat-comida',
       subcategoryId: SUPER,
       description: 'Súper',
+      suggestion: null,
     });
   });
 
@@ -192,6 +196,114 @@ describe('sanitizeDraft — no se confía ciegamente en el modelo', () => {
   });
 });
 
+describe('sanitizeDraft — proponer qué crear cuando nada calza (Paso 95)', () => {
+  const nothingFits = (override: Partial<RawDraft> = {}) =>
+    raw({ categoryId: null, subcategoryId: null, ...override });
+
+  it('categoría y subcategoría nuevas: "15 lucas en cigarros" → Vicios → Cigarros', () => {
+    const draft = sanitizeDraft(
+      nothingFits({ newCategory: 'Vicios', newSubcategory: 'Cigarros' }),
+      context,
+    );
+    expect(draft.suggestion).toEqual({
+      categoryId: null,
+      category: 'Vicios',
+      subcategory: 'Cigarros',
+    });
+    expect(draft.categoryId).toBeNull();
+    expect(draft.subcategoryId).toBeNull();
+  });
+
+  it('solo subcategoría nueva dentro de una categoría que existe: "Pasajes" en Transporte', () => {
+    const draft = sanitizeDraft(
+      raw({
+        categoryId: 'cat-transporte',
+        subcategoryId: null,
+        newSubcategory: 'Pasajes',
+      }),
+      context,
+    );
+    expect(draft.categoryId).toBe('cat-transporte');
+    expect(draft.suggestion).toEqual({
+      categoryId: 'cat-transporte',
+      category: 'Transporte',
+      subcategory: 'Pasajes',
+    });
+  });
+
+  it('si el modelo ya eligió una subcategoría, no se propone nada', () => {
+    const draft = sanitizeDraft(
+      raw({ newCategory: 'Vicios', newSubcategory: 'Cigarros' }),
+      context,
+    );
+    expect(draft.subcategoryId).toBe(SUPER);
+    expect(draft.suggestion).toBeNull();
+  });
+
+  it('una "categoría nueva" que ya existe (sin importar mayúsculas ni tildes) se usa la existente', () => {
+    const draft = sanitizeDraft(
+      nothingFits({ newCategory: 'TRANSPORTE', newSubcategory: 'Pasajes' }),
+      context,
+    );
+    expect(draft.categoryId).toBe('cat-transporte');
+    expect(draft.suggestion).toEqual({
+      categoryId: 'cat-transporte',
+      category: 'Transporte',
+      subcategory: 'Pasajes',
+    });
+  });
+
+  it('una "subcategoría nueva" que ya existe en la categoría se elige, sin proponer nada', () => {
+    const draft = sanitizeDraft(
+      nothingFits({ categoryId: 'cat-comida', newSubcategory: 'supermércado' }),
+      context,
+    );
+    expect(draft.subcategoryId).toBe(SUPER);
+    expect(draft.categoryId).toBe('cat-comida');
+    expect(draft.suggestion).toBeNull();
+  });
+
+  it('los nombres se limpian: sin espacios de borde, primera letra en mayúscula y largo máximo', () => {
+    const long = 'x'.repeat(MAX_SUGGESTED_NAME_LENGTH + 10);
+    const draft = sanitizeDraft(
+      nothingFits({ newCategory: '  vicios ', newSubcategory: long }),
+      context,
+    );
+    expect(draft.suggestion?.category).toBe('Vicios');
+    expect(draft.suggestion?.subcategory).toHaveLength(
+      MAX_SUGGESTED_NAME_LENGTH,
+    );
+  });
+
+  it('sin nombre de subcategoría no hay propuesta (una transacción necesita subcategoría)', () => {
+    const draft = sanitizeDraft(
+      nothingFits({ newCategory: 'Vicios', newSubcategory: '   ' }),
+      context,
+    );
+    expect(draft.suggestion).toBeNull();
+  });
+
+  it('una categoría nueva sin categoría elegida ni nombre propuesto no propone nada', () => {
+    const draft = sanitizeDraft(
+      nothingFits({ newCategory: null, newSubcategory: 'Cigarros' }),
+      context,
+    );
+    expect(draft.suggestion).toBeNull();
+  });
+
+  it('descripción vacía → el nombre de la subcategoría propuesta', () => {
+    const draft = sanitizeDraft(
+      nothingFits({
+        description: '',
+        newCategory: 'Vicios',
+        newSubcategory: 'Cigarros',
+      }),
+      context,
+    );
+    expect(draft.description).toBe('Cigarros');
+  });
+});
+
 describe('buildSystemPrompt — lo que el modelo necesita saber', () => {
   const prompt = () =>
     buildSystemPrompt({ categories, options, today: TODAY, userName: 'Marco' });
@@ -234,5 +346,11 @@ describe('buildSystemPrompt — lo que el modelo necesita saber', () => {
 
   it('explica las "lucas" chilenas', () => {
     expect(prompt().toLowerCase()).toContain('lucas');
+  });
+
+  it('explica cuándo proponer una categoría o subcategoría nueva (y que no se crea sola)', () => {
+    const p = prompt();
+    expect(p).toContain('newCategory');
+    expect(p).toContain('newSubcategory');
   });
 });
